@@ -28,12 +28,9 @@ jobs:
 
       - name: Enregistrer data/market-data.json si modifié
         run: |
-          if git diff --quiet data/market-data.json 2>/dev/null && [ -f data/market-data.json ]; then
-            echo "Aucun changement."
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add data/market-data.json
-          git commit -m "Mise à jour quotidienne des cours Yahoo Finance" || exit 0
+          git diff --cached --quiet && echo "Aucun changement." && exit 0
+          git commit -m "Mise à jour quotidienne des cours Yahoo Finance"
           git push
