@@ -1,19 +1,143 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <title>Le Laboratoire de Maurice</title>
-    <style>
-        body { background-color: #0d1117; color: white; font-family: sans-serif; text-align: center; padding-top: 100px; }
-        .test-box { border: 2px solid #19c37d; padding: 20px; display: inline-block; border-radius: 10px; }
-        button { background-color: #19c37d; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Accueil — Portefeuille Pro</title>
+  <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-    <div class="test-box">
-        <h1>Mon Espace de Pratique 🧪</h1>
-        <p>Ici, je teste mon code HTML sans risque.</p>
-        <button onclick="alert('Bravo Maurice, le code fonctionne !')">TESTER LE BOUTON</button>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-icon">PP</span>
+        <span>Portefeuille Pro</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-label="Ouvrir le menu">☰ Menu</button>
+      <nav class="nav-links" aria-label="Navigation principale">
+          <a href="index.html" class="nav-link active">Accueil</a>
+          <a href="tableau-de-bord.html" class="nav-link">Tableau de bord</a>
+          <a href="positions.html" class="nav-link">Positions</a>
+          <a href="transactions.html" class="nav-link">Transactions</a>
+          <a href="dividendes.html" class="nav-link">Dividendes</a>
+          <a href="performance.html" class="nav-link">Performance</a>
+          <a href="comparaison-ytd.html" class="nav-link">YTD</a>
+          <a href="symboles.html" class="nav-link">Symboles</a>
+          <a href="guide.html" class="nav-link">Guide</a>
+      </nav>
     </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Portefeuille Boursier — Portail central</h1>
+        <p class="page-subtitle">Architecture multi-pages miroir de votre classeur Google Sheets « Suivi de Portefeuille Boursier — Modèle Pro ».</p>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a href="dividendes.html" class="btn btn-emerald">Synchroniser les dividendes</a>
+        <a href="tableau-de-bord.html" class="btn btn-primary">Ouvrir le Tableau de bord</a>
+      </div>
+    </div>
+
+    <div id="sync-banner" class="sync-banner"></div>
+
+    <section class="kpi-grid" aria-label="Aperçu KPI">
+      <div class="kpi-card">
+        <div class="kpi-label">Valeur marchande totale</div>
+        <div class="kpi-value" id="kpi-market">—</div>
+        <div class="kpi-meta" id="kpi-cost">Coût investi : —</div>
+      </div>
+      <div class="kpi-card accent-emerald">
+        <div class="kpi-label">Gain / Perte latent</div>
+        <div class="kpi-value" id="kpi-unrealized">—</div>
+        <div class="kpi-meta" id="kpi-unrealized-pct">—</div>
+      </div>
+      <div class="kpi-card accent-amber">
+        <div class="kpi-label">Dividendes annuels projetés</div>
+        <div class="kpi-value" id="kpi-dividends">—</div>
+        <div class="kpi-meta" id="kpi-div-yield">Rendement : —</div>
+      </div>
+      <div class="kpi-card accent-sky">
+        <div class="kpi-label">Taux USD / CAD</div>
+        <div class="kpi-value" id="kpi-fx">—</div>
+        <div class="kpi-meta" id="kpi-positions-count">—</div>
+      </div>
+    </section>
+
+    <h2 style="font-size:1.15rem;font-weight:800;margin:24px 0 10px;">Modules du classeur</h2>
+    <section class="hub-grid">
+      <a href="tableau-de-bord.html" class="hub-card">
+        <span class="hub-tag">Tableau de bord</span>
+        <h3>Synthèse & 4 graphiques</h3>
+        <p>KPI principaux, performance réelle 5 titres, anneau de répartition, dividendes mensuels et valeur par compte CAD.</p>
+      </a>
+      <a href="positions.html" class="hub-card">
+        <span class="hub-tag sky">Positions actuelles</span>
+        <h3>Détail des détentions</h3>
+        <p>Filtres par compte et symbole, coût moyen, valeur marchande, gain latent et revenu annuel estimé.</p>
+      </a>
+      <a href="transactions.html" class="hub-card">
+        <span class="hub-tag purple">Historique</span>
+        <h3>Journal des transactions</h3>
+        <p>Achats, ventes, dividendes et cotisations avec filtres multi-critères et recherche instantanée.</p>
+      </a>
+      <a href="dividendes.html" class="hub-card">
+        <span class="hub-tag emerald">Temps réel</span>
+        <h3>Suivi des dividendes</h3>
+        <p>Calendrier Janvier–Décembre, total projeté, taux USD/CAD et synchro CSV / Apps Script JSON configurable.</p>
+      </a>
+      <a href="performance.html" class="hub-card">
+        <span class="hub-tag orange">Performance réelle</span>
+        <h3>Courbes depuis l'achat</h3>
+        <p>Comparaison multi-courbes interactive (5 emplacements dynamiques) en pourcentage depuis la date réelle d'achat.</p>
+      </a>
+      <a href="comparaison-ytd.html" class="hub-card">
+        <span class="hub-tag amber">Comparaison YTD</span>
+        <h3>Évolution annuelle 2026</h3>
+        <p>Rendements cumulés depuis le début de l'année (YTD) pour vos titres de référence.</p>
+      </a>
+      <a href="symboles.html" class="hub-card">
+        <span class="hub-tag">Répertoire</span>
+        <h3>Symboles Google Finance</h3>
+        <p>Liste de référence des symboles (TSE, CVE, NYSEARCA, NASDAQ) avec recherche rapide.</p>
+      </a>
+      <a href="guide.html" class="hub-card">
+        <span class="hub-tag purple">Documentation</span>
+        <h3>Guide & Confidentialité</h3>
+        <p>Comment héberger les pages, brancher vos données Google Sheets et protéger vos chiffres personnels.</p>
+      </a>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Suivi de Portefeuille Boursier — Modèle Pro · Mode local / confidentialité respectée (aucun envoi automatique vers GitHub).
+  </footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/demo-data.js"></script>
+  <script src="js/data-sync.js"></script>
+  <script>
+    (async function () {
+      const S = window.PortfolioSync;
+      const data = await S.loadPortfolioData();
+      const kpi = S.computeSummary(data);
+      S.renderSyncBanner('sync-banner', data.meta);
+
+      document.getElementById('kpi-market').textContent = S.fmtCAD(kpi.totalMarketCad);
+      document.getElementById('kpi-cost').textContent = 'Coût investi : ' + S.fmtCAD(kpi.totalCostCad);
+
+      const uEl = document.getElementById('kpi-unrealized');
+      uEl.textContent = (kpi.unrealizedCad >= 0 ? '+' : '') + S.fmtCAD(kpi.unrealizedCad);
+      uEl.classList.add(kpi.unrealizedCad >= 0 ? 'positive' : 'negative');
+      document.getElementById('kpi-unrealized-pct').textContent = S.fmtPct(kpi.unrealizedPct, 2, true);
+
+      document.getElementById('kpi-dividends').textContent = S.fmtCAD(kpi.annualDividendsCad);
+      document.getElementById('kpi-div-yield').textContent = 'Rendement estimé : ' + S.fmtPct(kpi.divYieldPct);
+
+      document.getElementById('kpi-fx').textContent = Number(data.meta.usdCadRate || 1.4341).toFixed(4);
+      document.getElementById('kpi-positions-count').textContent = (data.positions || []).length + ' positions suivies';
+    })();
+  </script>
 </body>
 </html>

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Historique des transactions — Portefeuille Pro</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-icon">PP</span>
+        <span>Portefeuille Pro</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-label="Ouvrir le menu">☰ Menu</button>
+      <nav class="nav-links" aria-label="Navigation principale">
+          <a href="index.html" class="nav-link">Accueil</a>
+          <a href="tableau-de-bord.html" class="nav-link">Tableau de bord</a>
+          <a href="positions.html" class="nav-link">Positions</a>
+          <a href="transactions.html" class="nav-link active">Transactions</a>
+          <a href="dividendes.html" class="nav-link">Dividendes</a>
+          <a href="performance.html" class="nav-link">Performance</a>
+          <a href="comparaison-ytd.html" class="nav-link">YTD</a>
+          <a href="symboles.html" class="nav-link">Symboles</a>
+          <a href="guide.html" class="nav-link">Guide</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Historique des transactions</h1>
+        <p class="page-subtitle">Journal filtrable des achats, ventes, dividendes et cotisations.</p>
+      </div>
+    </div>
+
+    <div id="sync-banner" class="sync-banner"></div>
+
+    <div class="card">
+      <div class="controls-row">
+        <div class="field compact">
+          <label for="t-type">Type</label>
+          <select id="t-type"><option value="">Tous les types</option></select>
+        </div>
+        <div class="field compact">
+          <label for="t-compte">Compte</label>
+          <select id="t-compte"><option value="">Tous les comptes</option></select>
+        </div>
+        <div class="field compact">
+          <label for="t-symbole">Symbole</label>
+          <select id="t-symbole"><option value="">Tous les symboles</option></select>
+        </div>
+        <div class="field">
+          <label for="t-search">Recherche libre</label>
+          <input type="search" id="t-search" placeholder="Date, titre, note..." />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Compte</th>
+              <th>Type</th>
+              <th>Symbole</th>
+              <th>Titre</th>
+              <th class="num">Qté</th>
+              <th class="num">Prix unit.</th>
+              <th class="num">Frais</th>
+              <th>Devise</th>
+              <th class="num">Taux CAD</th>
+              <th class="num">Montant net (CAD)</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody id="tx-tbody"></tbody>
+          <tfoot id="tx-tfoot"></tfoot>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    Suivi de Portefeuille Boursier — Modèle Pro · Mode local / confidentialité respectée (aucun envoi automatique vers GitHub).
+  </footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/demo-data.js"></script>
+  <script src="js/data-sync.js"></script>
+  <script>
+    (async function () {
+      const S = window.PortfolioSync;
+      const data = await S.loadPortfolioData();
+      S.renderSyncBanner('sync-banner', data.meta);
+      const txs = data.transactions || [];
+
+      const tType = document.getElementById('t-type');
+      const tCompte = document.getElementById('t-compte');
+      const tSym = document.getElementById('t-symbole');
+      const tSearch = document.getElementById('t-search');
+
+      function fillSelect(sel, values) {
+        [...new Set(values.filter(Boolean))].forEach(v => {
+          const o = document.createElement('option');
+          o.value = v; o.textContent = v;
+          sel.appendChild(o);
+        });
+      }
+      fillSelect(tType, txs.map(t => t.type));
+      fillSelect(tCompte, txs.map(t => t.compte));
+      fillSelect(tSym, txs.map(t => t.symbole));
+
+      function typeClass(t) {
+        const l = (t || '').toLowerCase();
+        if (l.includes('achat')) return 'type-achat';
+        if (l.includes('vente')) return 'type-vente';
+        if (l.includes('div')) return 'type-dividende';
+        return 'type-autre';
+      }
+
+      function render() {
+        const q = tSearch.value.trim().toLowerCase();
+        const filtered = txs.filter(t => {
+          if (tType.value && t.type !== tType.value) return false;
+          if (tCompte.value && t.compte !== tCompte.value) return false;
+          if (tSym.value && t.symbole !== tSym.value) return false;
+          if (q && !(t.date + ' ' + t.symbole + ' ' + t.titre + ' ' + (t.notes || '')).toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const totalCad = filtered.reduce((s, t) => s + (Number(t.montantNetCad) || 0), 0);
+
+        document.getElementById('tx-tbody').innerHTML = filtered.map(t =>
+          '<tr>' +
+            '<td style="white-space:nowrap;">' + S.escapeHtml(t.date) + '</td>' +
+            '<td><span class="account-badge">' + S.escapeHtml(t.compte) + '</span></td>' +
+            '<td><span class="type-badge ' + typeClass(t.type) + '">' + S.escapeHtml(t.type) + '</span></td>' +
+            '<td><span class="symbol-badge">' + S.escapeHtml(t.symbole) + '</span></td>' +
+            '<td style="color:#FFFFFF;font-weight:600;">' + S.escapeHtml(t.titre) + '</td>' +
+            '<td class="num">' + S.fmtNum(t.quantite, 0) + '</td>' +
+            '<td class="num">' + (t.devise === 'USD' ? S.fmtUSD(t.prixUnitaire) : S.fmtCAD(t.prixUnitaire)) + '</td>' +
+            '<td class="num">' + S.fmtCAD(t.frais) + '</td>' +
+            '<td>' + S.escapeHtml(t.devise) + '</td>' +
+            '<td class="num">' + Number(t.tauxChange || 1).toFixed(4) + '</td>' +
+            '<td class="num" style="color:#FFFFFF;font-weight:700;">' + S.fmtCAD(t.montantNetCad) + '</td>' +
+            '<td>' + S.escapeHtml(t.notes || '') + '</td>' +
+          '</tr>'
+        ).join('') || '<tr><td colspan="12" style="text-align:center;padding:24px;color:#9CA3AF;">Aucune transaction trouvée.</td></tr>';
+
+        document.getElementById('tx-tfoot').innerHTML =
+          '<tr><td colspan="10">Total (' + filtered.length + ' transaction(s))</td><td class="num">' + S.fmtCAD(totalCad) + '</td><td></td></tr>';
+      }
+
+      [tType, tCompte, tSym].forEach(el => el.addEventListener('change', render));
+      tSearch.addEventListener('input', render);
+      render();
+    })();
+  </script>
+</body>
+</html>

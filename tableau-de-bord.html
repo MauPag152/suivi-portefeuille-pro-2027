@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tableau de bord — Portefeuille Pro</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-icon">PP</span>
+        <span>Portefeuille Pro</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-label="Ouvrir le menu">☰ Menu</button>
+      <nav class="nav-links" aria-label="Navigation principale">
+          <a href="index.html" class="nav-link">Accueil</a>
+          <a href="tableau-de-bord.html" class="nav-link active">Tableau de bord</a>
+          <a href="positions.html" class="nav-link">Positions</a>
+          <a href="transactions.html" class="nav-link">Transactions</a>
+          <a href="dividendes.html" class="nav-link">Dividendes</a>
+          <a href="performance.html" class="nav-link">Performance</a>
+          <a href="comparaison-ytd.html" class="nav-link">YTD</a>
+          <a href="symboles.html" class="nav-link">Symboles</a>
+          <a href="guide.html" class="nav-link">Guide</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Tableau de bord</h1>
+        <p class="page-subtitle">Indicateurs clés et 4 graphiques interactifs fidèles à l'onglet « Tableau de bord » du classeur.</p>
+      </div>
+      <button id="btn-refresh-dash" class="btn btn-secondary" type="button">↻ Actualiser</button>
+    </div>
+
+    <div id="sync-banner" class="sync-banner"></div>
+
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Valeur marchande totale</div>
+        <div class="kpi-value" id="d-market">—</div>
+        <div class="kpi-meta" id="d-cost">Coût total investi : —</div>
+      </div>
+      <div class="kpi-card accent-emerald">
+        <div class="kpi-label">Gain / Perte latent</div>
+        <div class="kpi-value" id="d-latent">—</div>
+        <div class="kpi-meta" id="d-latent-pct">—</div>
+      </div>
+      <div class="kpi-card accent-amber">
+        <div class="kpi-label">Dividendes cumulés / projetés</div>
+        <div class="kpi-value" id="d-div">—</div>
+        <div class="kpi-meta" id="d-div-yield">—</div>
+      </div>
+      <div class="kpi-card accent-purple">
+        <div class="kpi-label">Rendement total incl. div.</div>
+        <div class="kpi-value" id="d-total">—</div>
+        <div class="kpi-meta" id="d-total-pct">—</div>
+      </div>
+    </section>
+
+    <section class="charts-grid">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Performance réelle depuis l'achat — 5 titres (%)</h2>
+            <p class="card-subtitle">Démarrage à la date d'achat initiale de chaque titre</p>
+          </div>
+          <a href="performance.html" style="font-size:0.82rem;font-weight:700;">Plein écran →</a>
+        </div>
+        <div class="chart-box"><canvas id="chart-perf"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Répartition par titre</h2>
+            <p class="card-subtitle">Poids relatif en valeur marchande (CAD)</p>
+          </div>
+          <a href="positions.html" style="font-size:0.82rem;font-weight:700;">Détail →</a>
+        </div>
+        <div class="chart-box"><canvas id="chart-alloc"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Dividendes mensuels reçus / projetés (CAD)</h2>
+            <p class="card-subtitle">Calendrier Janvier–Décembre</p>
+          </div>
+          <a href="dividendes.html" style="font-size:0.82rem;font-weight:700;">Module temps réel →</a>
+        </div>
+        <div class="chart-box"><canvas id="chart-div"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Valeur marchande par compte (CAD)</h2>
+            <p class="card-subtitle">Répartition fiscale (CELI, REER, Non enregistré, CELIAPP, REEE)</p>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="chart-account"></canvas></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Suivi de Portefeuille Boursier — Modèle Pro · Mode local / confidentialité respectée (aucun envoi automatique vers GitHub).
+  </footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/demo-data.js"></script>
+  <script src="js/data-sync.js"></script>
+  <script>
+    (function () {
+      const S = window.PortfolioSync;
+      const PALETTE = ['#3B82F6', '#F97316', '#38BDF8', '#F59E0B', '#A855F7', '#10B981'];
+      let charts = [];
+
+      function destroyCharts() {
+        charts.forEach(c => c.destroy());
+        charts = [];
+      }
+
+      async function render() {
+        S.applyChartTheme();
+        const data = await S.loadPortfolioData();
+        const kpi = S.computeSummary(data);
+        S.renderSyncBanner('sync-banner', data.meta);
+
+        document.getElementById('d-market').textContent = S.fmtCAD(kpi.totalMarketCad);
+        document.getElementById('d-cost').textContent = 'Coût total investi : ' + S.fmtCAD(kpi.totalCostCad);
+
+        const lEl = document.getElementById('d-latent');
+        lEl.textContent = (kpi.unrealizedCad >= 0 ? '+' : '') + S.fmtCAD(kpi.unrealizedCad);
+        lEl.className = 'kpi-value ' + (kpi.unrealizedCad >= 0 ? 'positive' : 'negative');
+        document.getElementById('d-latent-pct').textContent = S.fmtPct(kpi.unrealizedPct, 2, true);
+
+        document.getElementById('d-div').textContent = S.fmtCAD(kpi.annualDividendsCad);
+        document.getElementById('d-div-yield').textContent = 'Rendement div. : ' + S.fmtPct(kpi.divYieldPct) + ' · USD/CAD : ' + Number(data.meta.usdCadRate || 1.4341).toFixed(4);
+
+        const tEl = document.getElementById('d-total');
+        tEl.textContent = (kpi.totalReturnCad >= 0 ? '+' : '') + S.fmtCAD(kpi.totalReturnCad);
+        tEl.className = 'kpi-value ' + (kpi.totalReturnCad >= 0 ? 'positive' : 'negative');
+        document.getElementById('d-total-pct').textContent = S.fmtPct(kpi.totalReturnPct, 2, true);
+
+        destroyCharts();
+
+        // 1. Performance réelle
+        const perf = data.performanceReelle;
+        charts.push(new Chart(document.getElementById('chart-perf'), {
+          type: 'line',
+          data: {
+            labels: perf.dates,
+            datasets: perf.series.filter(s => !s.hidden).map((s, i) => ({
+              label: s.symbol,
+              data: s.data,
+              borderColor: s.color || PALETTE[i % PALETTE.length],
+              backgroundColor: 'transparent',
+              borderWidth: 2.2,
+              pointRadius: 0,
+              pointHoverRadius: 4,
+              tension: 0.2
+            }))
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { position: 'top', labels: { color: '#FFFFFF', font: { weight: '700' } } },
+              tooltip: { callbacks: { label: ctx => ctx.dataset.label + ' : ' + S.fmtPct(ctx.parsed.y, 2, true) } }
+            },
+            scales: {
+              x: { ticks: { maxTicksLimit: 8, color: '#D1D5DB' } },
+              y: { ticks: { callback: v => v + ' %', color: '#D1D5DB' } }
+            }
+          }
+        }));
+
+        // 2. Répartition par titre (anneau, légende blanche)
+        const pos = data.positions || [];
+        charts.push(new Chart(document.getElementById('chart-alloc'), {
+          type: 'doughnut',
+          data: {
+            labels: pos.map(p => p.symbole.replace(/^.*:/, '') + ' (' + S.fmtPct((p.valeurCad / kpi.totalMarketCad) * 100, 1) + ')'),
+            datasets: [{
+              data: pos.map(p => p.valeurCad),
+              backgroundColor: pos.map((_, i) => PALETTE[i % PALETTE.length]),
+              borderColor: '#1F2937',
+              borderWidth: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '58%',
+            plugins: {
+              legend: { position: 'right', labels: { color: '#FFFFFF', font: { size: 12, weight: '700' }, padding: 14 } },
+              tooltip: { callbacks: { label: ctx => ctx.label + ' — ' + S.fmtCAD(ctx.parsed) } }
+            }
+          }
+        }));
+
+        // 3. Dividendes mensuels CAD
+        const dm = data.dividendesMensuels || [];
+        charts.push(new Chart(document.getElementById('chart-div'), {
+          type: 'bar',
+          data: {
+            labels: dm.map(m => m.mois.slice(0, 3) + '.'),
+            datasets: [{
+              label: 'Dividendes nets (CAD)',
+              data: dm.map(m => m.montantCad),
+              backgroundColor: '#10B981',
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: ctx => S.fmtCAD(ctx.parsed.y) } }
+            },
+            scales: {
+              x: { ticks: { color: '#D1D5DB' } },
+              y: { beginAtZero: true, ticks: { callback: v => S.fmtCAD(v, 0), color: '#D1D5DB' } }
+            }
+          }
+        }));
+
+        // 4. Valeur marchande par compte CAD
+        const accLabels = Object.keys(kpi.byAccount);
+        const accVals = accLabels.map(k => kpi.byAccount[k]);
+        charts.push(new Chart(document.getElementById('chart-account'), {
+          type: 'bar',
+          data: {
+            labels: accLabels,
+            datasets: [{
+              label: 'Valeur marchande (CAD)',
+              data: accVals,
+              backgroundColor: accLabels.map((_, i) => PALETTE[(i + 4) % PALETTE.length]),
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: ctx => S.fmtCAD(ctx.parsed.y) } }
+            },
+            scales: {
+              x: { ticks: { color: '#FFFFFF', font: { weight: '700' } } },
+              y: { beginAtZero: true, ticks: { callback: v => S.fmtCAD(v, 0), color: '#D1D5DB' } }
+            }
+          }
+        }));
+      }
+
+      document.getElementById('btn-refresh-dash').addEventListener('click', render);
+      render();
+    })();
+  </script>
+</body>
+</html>

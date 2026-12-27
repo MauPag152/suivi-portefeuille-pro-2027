@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Positions actuelles — Portefeuille Pro</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-icon">PP</span>
+        <span>Portefeuille Pro</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-label="Ouvrir le menu">☰ Menu</button>
+      <nav class="nav-links" aria-label="Navigation principale">
+          <a href="index.html" class="nav-link">Accueil</a>
+          <a href="tableau-de-bord.html" class="nav-link">Tableau de bord</a>
+          <a href="positions.html" class="nav-link active">Positions</a>
+          <a href="transactions.html" class="nav-link">Transactions</a>
+          <a href="dividendes.html" class="nav-link">Dividendes</a>
+          <a href="performance.html" class="nav-link">Performance</a>
+          <a href="comparaison-ytd.html" class="nav-link">YTD</a>
+          <a href="symboles.html" class="nav-link">Symboles</a>
+          <a href="guide.html" class="nav-link">Guide</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Positions actuelles</h1>
+        <p class="page-subtitle">Détail des positions par compte, rendement latent et revenu annuel de dividendes estimé.</p>
+      </div>
+    </div>
+
+    <div id="sync-banner" class="sync-banner"></div>
+
+    <div class="card">
+      <div class="controls-row">
+        <div class="field compact">
+          <label for="f-compte">Compte</label>
+          <select id="f-compte"><option value="">Tous les comptes</option></select>
+        </div>
+        <div class="field compact">
+          <label for="f-symbole">Symbole</label>
+          <select id="f-symbole"><option value="">Tous les symboles</option></select>
+        </div>
+        <div class="field">
+          <label for="f-search">Recherche (titre / secteur)</label>
+          <input type="search" id="f-search" placeholder="Ex. XEQT, S&P 500, Énergie..." />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Compte</th>
+              <th>Symbole</th>
+              <th>Titre</th>
+              <th>Devise</th>
+              <th class="num">Qté</th>
+              <th class="num">Coût moyen</th>
+              <th class="num">Cours actuel</th>
+              <th class="num">Valeur (CAD)</th>
+              <th class="num">Gain latent (CAD)</th>
+              <th class="num">Gain (%)</th>
+              <th class="num">Poids (%)</th>
+              <th class="num">Rend. div. (%)</th>
+              <th class="num">Revenu est. (CAD)</th>
+            </tr>
+          </thead>
+          <tbody id="pos-tbody"></tbody>
+          <tfoot id="pos-tfoot"></tfoot>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    Suivi de Portefeuille Boursier — Modèle Pro · Mode local / confidentialité respectée (aucun envoi automatique vers GitHub).
+  </footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/demo-data.js"></script>
+  <script src="js/data-sync.js"></script>
+  <script>
+    (async function () {
+      const S = window.PortfolioSync;
+      const data = await S.loadPortfolioData();
+      S.renderSyncBanner('sync-banner', data.meta);
+
+      const positions = data.positions || [];
+      const fCompte = document.getElementById('f-compte');
+      const fSymbole = document.getElementById('f-symbole');
+      const fSearch = document.getElementById('f-search');
+
+      [...new Set(positions.map(p => p.compte))].forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c; opt.textContent = c;
+        fCompte.appendChild(opt);
+      });
+      [...new Set(positions.map(p => p.symbole))].forEach(sym => {
+        const opt = document.createElement('option');
+        opt.value = sym; opt.textContent = sym;
+        fSymbole.appendChild(opt);
+      });
+
+      function renderTable() {
+        const c = fCompte.value;
+        const sym = fSymbole.value;
+        const q = fSearch.value.trim().toLowerCase();
+
+        const filtered = positions.filter(p => {
+          if (c && p.compte !== c) return false;
+          if (sym && p.symbole !== sym) return false;
+          if (q && !(p.titre + ' ' + p.symbole + ' ' + (p.secteur || '')).toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const totalVal = filtered.reduce((s, p) => s + (p.valeurCad || 0), 0);
+        const totalCost = filtered.reduce((s, p) => s + (p.coutTotalCad || 0), 0);
+        const totalGain = filtered.reduce((s, p) => s + (p.gainLatentCad || 0), 0);
+        const totalRev = filtered.reduce((s, p) => s + (p.revenuAnnuelEstimeCad || 0), 0);
+        const totalGainPct = totalCost > 0 ? (totalGain / totalCost) * 100 : 0;
+        const totalYield = totalVal > 0 ? (totalRev / totalVal) * 100 : 0;
+
+        const tbody = document.getElementById('pos-tbody');
+        tbody.innerHTML = filtered.map(p => {
+          const gCls = p.gainLatentCad >= 0 ? 'positive' : 'negative';
+          return '<tr>' +
+            '<td><span class="account-badge">' + S.escapeHtml(p.compte) + '</span></td>' +
+            '<td><span class="symbol-badge">' + S.escapeHtml(p.symbole) + '</span></td>' +
+            '<td style="color:#FFFFFF;font-weight:600;">' + S.escapeHtml(p.titre) + '</td>' +
+            '<td>' + S.escapeHtml(p.devise) + '</td>' +
+            '<td class="num">' + S.fmtNum(p.quantite, 0) + '</td>' +
+            '<td class="num">' + (p.devise === 'USD' ? S.fmtUSD(p.coutMoyen) : S.fmtCAD(p.coutMoyen)) + '</td>' +
+            '<td class="num">' + (p.devise === 'USD' ? S.fmtUSD(p.coursActuel) : S.fmtCAD(p.coursActuel)) + '</td>' +
+            '<td class="num" style="color:#FFFFFF;font-weight:700;">' + S.fmtCAD(p.valeurCad) + '</td>' +
+            '<td class="num ' + gCls + '" style="font-weight:700;">' + (p.gainLatentCad >= 0 ? '+' : '') + S.fmtCAD(p.gainLatentCad) + '</td>' +
+            '<td class="num ' + gCls + '" style="font-weight:700;">' + S.fmtPct(p.gainLatentPct, 2, true) + '</td>' +
+            '<td class="num">' + S.fmtPct(totalVal > 0 ? (p.valeurCad / totalVal) * 100 : 0) + '</td>' +
+            '<td class="num">' + S.fmtPct(p.rendementDividendePct) + '</td>' +
+            '<td class="num positive" style="font-weight:700;">' + S.fmtCAD(p.revenuAnnuelEstimeCad) + '</td>' +
+          '</tr>';
+        }).join('') || '<tr><td colspan="13" style="text-align:center;padding:24px;color:#9CA3AF;">Aucune position ne correspond aux filtres.</td></tr>';
+
+        document.getElementById('pos-tfoot').innerHTML =
+          '<tr>' +
+            '<td colspan="7">Total affiché (' + filtered.length + ' position(s))</td>' +
+            '<td class="num">' + S.fmtCAD(totalVal) + '</td>' +
+            '<td class="num ' + (totalGain >= 0 ? 'positive' : 'negative') + '">' + (totalGain >= 0 ? '+' : '') + S.fmtCAD(totalGain) + '</td>' +
+            '<td class="num ' + (totalGain >= 0 ? 'positive' : 'negative') + '">' + S.fmtPct(totalGainPct, 2, true) + '</td>' +
+            '<td class="num">100,00 %</td>' +
+            '<td class="num">' + S.fmtPct(totalYield) + '</td>' +
+            '<td class="num positive">' + S.fmtCAD(totalRev) + '</td>' +
+          '</tr>';
+      }
+
+      fCompte.addEventListener('change', renderTable);
+      fSymbole.addEventListener('change', renderTable);
+      fSearch.addEventListener('input', renderTable);
+      renderTable();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Performance réelle — Portefeuille Pro</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-icon">PP</span>
+        <span>Portefeuille Pro</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-label="Ouvrir le menu">☰ Menu</button>
+      <nav class="nav-links" aria-label="Navigation principale">
+          <a href="index.html" class="nav-link">Accueil</a>
+          <a href="tableau-de-bord.html" class="nav-link">Tableau de bord</a>
+          <a href="positions.html" class="nav-link">Positions</a>
+          <a href="transactions.html" class="nav-link">Transactions</a>
+          <a href="dividendes.html" class="nav-link">Dividendes</a>
+          <a href="performance.html" class="nav-link active">Performance</a>
+          <a href="comparaison-ytd.html" class="nav-link">YTD</a>
+          <a href="symboles.html" class="nav-link">Symboles</a>
+          <a href="guide.html" class="nav-link">Guide</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Performance réelle depuis l'achat</h1>
+        <p class="page-subtitle">Graphique multi-courbes interactif (5 emplacements dynamiques) en pourcentage depuis la date réelle d'achat.</p>
+      </div>
+    </div>
+
+    <div id="sync-banner" class="sync-banner"></div>
+
+    <section class="kpi-grid" id="perf-kpis"></section>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Évolution cumulée (%)</h2>
+          <p class="card-subtitle">Cliquez sur une légende pour afficher / masquer une courbe</p>
+        </div>
+      </div>
+      <div class="chart-box-tall"><canvas id="chart-perf-full"></canvas></div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    Suivi de Portefeuille Boursier — Modèle Pro · Mode local / confidentialité respectée (aucun envoi automatique vers GitHub).
+  </footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/demo-data.js"></script>
+  <script src="js/data-sync.js"></script>
+  <script>
+    (async function () {
+      const S = window.PortfolioSync;
+      S.applyChartTheme();
+      const data = await S.loadPortfolioData();
+      S.renderSyncBanner('sync-banner', data.meta);
+
+      const perf = data.performanceReelle;
+      const activeSeries = perf.series.filter(s => !s.hidden);
+
+      document.getElementById('perf-kpis').innerHTML = activeSeries.map(s => {
+        const last = [...s.data].reverse().find(v => v !== null && v !== undefined) || 0;
+        return '<div class="kpi-card" style="border-top:3px solid ' + s.color + ';">' +
+          '<div class="kpi-label">' + S.escapeHtml(s.label) + '</div>' +
+          '<div class="kpi-value ' + (last >= 0 ? 'positive' : 'negative') + '">' + S.fmtPct(last, 2, true) + '</div>' +
+          '<div class="kpi-meta">Rendement depuis achat</div>' +
+        '</div>';
+      }).join('');
+
+      new Chart(document.getElementById('chart-perf-full'), {
+        type: 'line',
+        data: {
+          labels: perf.dates,
+          datasets: perf.series.map(s => ({
+            label: s.label,
+            data: s.data,
+            borderColor: s.color,
+            backgroundColor: 'transparent',
+            borderWidth: 2.5,
+            pointRadius: 0,
+            pointHoverRadius: 5,
+            tension: 0.18,
+            hidden: !!s.hidden
+          }))
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', labels: { color: '#FFFFFF', font: { weight: '700' } } },
+            tooltip: { callbacks: { label: ctx => ctx.parsed.y === null ? ctx.dataset.label + ' : —' : ctx.dataset.label + ' : ' + S.fmtPct(ctx.parsed.y, 2, true) } }
+          },
+          scales: {
+            x: { ticks: { maxTicksLimit: 12, color: '#D1D5DB' } },
+            y: { ticks: { callback: v => v + ' %', color: '#D1D5DB' } }
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

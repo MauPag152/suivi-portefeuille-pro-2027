@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Suivi des dividendes — Portefeuille Pro</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-icon">PP</span>
+        <span>Portefeuille Pro</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-label="Ouvrir le menu">☰ Menu</button>
+      <nav class="nav-links" aria-label="Navigation principale">
+          <a href="index.html" class="nav-link">Accueil</a>
+          <a href="tableau-de-bord.html" class="nav-link">Tableau de bord</a>
+          <a href="positions.html" class="nav-link">Positions</a>
+          <a href="transactions.html" class="nav-link">Transactions</a>
+          <a href="dividendes.html" class="nav-link active">Dividendes</a>
+          <a href="performance.html" class="nav-link">Performance</a>
+          <a href="comparaison-ytd.html" class="nav-link">YTD</a>
+          <a href="symboles.html" class="nav-link">Symboles</a>
+          <a href="guide.html" class="nav-link">Guide</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Suivi des dividendes — Temps réel</h1>
+        <p class="page-subtitle">Calendrier mensuel Janvier–Décembre, détail par titre et synchronisation en direct Google Sheets (CSV ou Apps Script JSON).</p>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button id="btn-sync-now" class="btn btn-emerald" type="button">↻ Actualiser maintenant</button>
+      </div>
+    </div>
+
+    <div id="sync-banner" class="sync-banner"></div>
+
+    <section class="kpi-grid">
+      <div class="kpi-card accent-emerald">
+        <div class="kpi-label">Total annuel projeté (CAD)</div>
+        <div class="kpi-value" id="div-annual">—</div>
+        <div class="kpi-meta" id="div-monthly-avg">Moyenne mensuelle : —</div>
+      </div>
+      <div class="kpi-card accent-sky">
+        <div class="kpi-label">Taux USD / CAD appliqué</div>
+        <div class="kpi-value" id="div-fx">—</div>
+        <div class="kpi-meta">Conversion des versements USD</div>
+      </div>
+      <div class="kpi-card accent-amber">
+        <div class="kpi-label">Meilleur mois</div>
+        <div class="kpi-value" id="div-best-amt">—</div>
+        <div class="kpi-meta" id="div-best-month">—</div>
+      </div>
+      <div class="kpi-card accent-purple">
+        <div class="kpi-label">Actualisation automatique</div>
+        <div class="kpi-value" id="div-auto-status">Désactivée</div>
+        <div class="kpi-meta" id="div-countdown">Mode manuel / à la demande</div>
+      </div>
+    </section>
+
+    <div class="charts-grid">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Calendrier mensuel des dividendes (CAD)</h2>
+            <p class="card-subtitle">Janvier à Décembre — mise à jour dynamique après synchronisation</p>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="chart-div-monthly"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Configuration de la synchronisation en direct</h2>
+            <p class="card-subtitle">Stockée localement dans votre navigateur (jamais envoyée à un serveur tiers)</p>
+          </div>
+        </div>
+
+        <form id="sync-form" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="field">
+            <label for="cfg-csv">URL CSV publiée Google Sheets (onglet « Suivi des dividendes »)</label>
+            <input type="url" id="cfg-csv" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv&gid=..." />
+          </div>
+          <div class="field">
+            <label for="cfg-json">OU endpoint Apps Script Web App JSON (prioritaire si renseigné)</label>
+            <input type="url" id="cfg-json" placeholder="https://script.google.com/macros/s/.../exec" />
+          </div>
+          <div class="controls-row" style="margin-bottom:0;">
+            <div class="field compact">
+              <label for="cfg-interval">Actualisation auto</label>
+              <select id="cfg-interval">
+                <option value="0">Désactivée</option>
+                <option value="1">Toutes les 1 min</option>
+                <option value="5">Toutes les 5 min</option>
+                <option value="15">Toutes les 15 min</option>
+                <option value="30">Toutes les 30 min</option>
+                <option value="60">Toutes les 60 min</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary">Enregistrer & Synchroniser</button>
+            <button type="button" id="btn-reset-cfg" class="btn btn-danger">Mode démo</button>
+          </div>
+        </form>
+        <div class="callout" style="margin-top:14px;margin-bottom:0;">
+          Astuce confidentialité : laissez ces champs vides ou utilisez un fichier <code>js/config.js</code> local ignoré par Git. En l'absence d'URL, le site bascule automatiquement sur le <strong>mode démo hors ligne</strong>.
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Détail des dividendes par titre</h2>
+          <p class="card-subtitle">Valeurs nettes converties en dollars canadiens (CAD)</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date de versement</th>
+              <th>Compte</th>
+              <th>Symbole</th>
+              <th>Devise</th>
+              <th class="num">Actions</th>
+              <th class="num">Div. / action</th>
+              <th class="num">Montant brut</th>
+              <th class="num">Impôt retenu</th>
+              <th class="num">Taux CAD</th>
+              <th class="num">Montant net (CAD)</th>
+              <th>DRIP</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody id="div-tbody"></tbody>
+          <tfoot id="div-tfoot"></tfoot>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    Suivi de Portefeuille Boursier — Modèle Pro · Mode local / confidentialité respectée (aucun envoi automatique vers GitHub).
+  </footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/demo-data.js"></script>
+  <script src="js/data-sync.js"></script>
+  <script>
+    (function () {
+      const S = window.PortfolioSync;
+      let chartMonthly = null;
+      let timerHandle = null;
+
+      function scheduleAutoRefresh(minutes) {
+        if (timerHandle) {
+          clearInterval(timerHandle);
+          timerHandle = null;
+        }
+        const statusEl = document.getElementById('div-auto-status');
+        const cdEl = document.getElementById('div-countdown');
+        if (minutes > 0) {
+          statusEl.textContent = minutes + ' min';
+          statusEl.className = 'kpi-value positive';
+          cdEl.textContent = 'Prochaine synchro automatique active';
+          timerHandle = setInterval(refreshAndRender, minutes * 60 * 1000);
+        } else {
+          statusEl.textContent = 'Désactivée';
+          statusEl.className = 'kpi-value';
+          cdEl.textContent = 'Mode manuel / à la demande';
+        }
+      }
+
+      async function refreshAndRender() {
+        S.applyChartTheme();
+        const data = await S.loadPortfolioData();
+        S.renderSyncBanner('sync-banner', data.meta);
+
+        const dm = data.dividendesMensuels || [];
+        const rows = data.dividendes || [];
+        const annualTotal = dm.reduce((s, m) => s + (Number(m.montantCad) || 0), 0);
+        const avgMonthly = annualTotal / 12;
+        const best = dm.reduce((acc, m) => (m.montantCad > acc.montantCad ? m : acc), { mois: '—', montantCad: 0 });
+
+        document.getElementById('div-annual').textContent = S.fmtCAD(annualTotal);
+        document.getElementById('div-monthly-avg').textContent = 'Moyenne mensuelle : ' + S.fmtCAD(avgMonthly);
+        document.getElementById('div-fx').textContent = Number(data.meta.usdCadRate || 1.4341).toFixed(4);
+        document.getElementById('div-best-amt').textContent = S.fmtCAD(best.montantCad);
+        document.getElementById('div-best-month').textContent = 'Mois de ' + best.mois;
+
+        if (chartMonthly) chartMonthly.destroy();
+        chartMonthly = new Chart(document.getElementById('chart-div-monthly'), {
+          type: 'bar',
+          data: {
+            labels: dm.map(m => m.mois),
+            datasets: [{
+              label: 'Dividendes nets (CAD)',
+              data: dm.map(m => m.montantCad),
+              backgroundColor: dm.map(m => m.mois === best.mois ? '#F59E0B' : '#10B981'),
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: ctx => S.fmtCAD(ctx.parsed.y) } }
+            },
+            scales: {
+              x: { ticks: { color: '#D1D5DB', maxRotation: 45, minRotation: 30 } },
+              y: { beginAtZero: true, ticks: { callback: v => S.fmtCAD(v, 0), color: '#D1D5DB' } }
+            }
+          }
+        });
+
+        const totalNet = rows.reduce((s, r) => s + (Number(r.montantNetCad) || 0), 0);
+        document.getElementById('div-tbody').innerHTML = rows.map(r =>
+          '<tr>' +
+            '<td style="white-space:nowrap;">' + S.escapeHtml(r.date) + '</td>' +
+            '<td><span class="account-badge">' + S.escapeHtml(r.compte) + '</span></td>' +
+            '<td><span class="symbol-badge">' + S.escapeHtml(r.symbole) + '</span></td>' +
+            '<td>' + S.escapeHtml(r.devise) + '</td>' +
+            '<td class="num">' + S.fmtNum(r.nbActions, 0) + '</td>' +
+            '<td class="num">' + (r.devise === 'USD' ? S.fmtUSD(r.dividendeAction, 4) : S.fmtCAD(r.dividendeAction, 4)) + '</td>' +
+            '<td class="num">' + (r.devise === 'USD' ? S.fmtUSD(r.montantBrut) : S.fmtCAD(r.montantBrut)) + '</td>' +
+            '<td class="num">' + (r.devise === 'USD' ? S.fmtUSD(r.impotRetenu) : S.fmtCAD(r.impotRetenu)) + '</td>' +
+            '<td class="num">' + Number(r.tauxChange || 1).toFixed(4) + '</td>' +
+            '<td class="num positive" style="font-weight:700;">' + S.fmtCAD(r.montantNetCad) + '</td>' +
+            '<td>' + S.escapeHtml(r.drip || 'Non') + '</td>' +
+            '<td>' + S.escapeHtml(r.notes || '') + '</td>' +
+          '</tr>'
+        ).join('') || '<tr><td colspan="12" style="text-align:center;padding:24px;color:#9CA3AF;">Aucun dividende enregistré.</td></tr>';
+
+        document.getElementById('div-tfoot').innerHTML =
+          '<tr><td colspan="9">Total des lignes (' + rows.length + ')</td><td class="num positive">' + S.fmtCAD(totalNet) + '</td><td colspan="2"></td></tr>';
+      }
+
+      // Initialiser le formulaire avec la config existante
+      const cfg = S.getSettings();
+      document.getElementById('cfg-csv').value = cfg.dividendsCsvUrl || '';
+      document.getElementById('cfg-json').value = cfg.appsScriptJsonUrl || '';
+      document.getElementById('cfg-interval').value = String(cfg.autoRefreshMinutes || 0);
+
+      document.getElementById('sync-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const saved = S.saveSettings({
+          dividendsCsvUrl: document.getElementById('cfg-csv').value.trim(),
+          appsScriptJsonUrl: document.getElementById('cfg-json').value.trim(),
+          autoRefreshMinutes: Number(document.getElementById('cfg-interval').value) || 0
+        });
+        scheduleAutoRefresh(saved.autoRefreshMinutes);
+        refreshAndRender();
+      });
+
+      document.getElementById('btn-sync-now').addEventListener('click', refreshAndRender);
+      document.getElementById('btn-reset-cfg').addEventListener('click', function () {
+        S.resetSettings();
+        document.getElementById('cfg-csv').value = '';
+        document.getElementById('cfg-json').value = '';
+        document.getElementById('cfg-interval').value = '0';
+        scheduleAutoRefresh(0);
+        refreshAndRender();
+      });
+
+      scheduleAutoRefresh(Number(cfg.autoRefreshMinutes) || 0);
+      refreshAndRender();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Symboles — Portefeuille Pro</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-icon">PP</span>
+        <span>Portefeuille Pro</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-label="Ouvrir le menu">☰ Menu</button>
+      <nav class="nav-links" aria-label="Navigation principale">
+          <a href="index.html" class="nav-link">Accueil</a>
+          <a href="tableau-de-bord.html" class="nav-link">Tableau de bord</a>
+          <a href="positions.html" class="nav-link">Positions</a>
+          <a href="transactions.html" class="nav-link">Transactions</a>
+          <a href="dividendes.html" class="nav-link">Dividendes</a>
+          <a href="performance.html" class="nav-link">Performance</a>
+          <a href="comparaison-ytd.html" class="nav-link">YTD</a>
+          <a href="symboles.html" class="nav-link active">Symboles</a>
+          <a href="guide.html" class="nav-link">Guide</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Répertoire des symboles (Google Finance)</h1>
+        <p class="page-subtitle">Indiquez toujours la bourse avant le symbole : <code>TSE:XXX</code>, <code>CVE:XXX</code>, <code>NYSEARCA:XXX</code> ou <code>NASDAQ:XXX</code>.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="controls-row">
+        <div class="field">
+          <label for="s-search">Recherche rapide</label>
+          <input type="search" id="s-search" placeholder="Ex. XEI, Vanguard, CAD, Énergie..." />
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Symbole (Google Finance)</th>
+              <th>Nom / Description</th>
+              <th>Devise</th>
+              <th>Secteur</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody id="sym-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    Suivi de Portefeuille Boursier — Modèle Pro · Mode local / confidentialité respectée (aucun envoi automatique vers GitHub).
+  </footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/demo-data.js"></script>
+  <script src="js/data-sync.js"></script>
+  <script>
+    (async function () {
+      const S = window.PortfolioSync;
+      const data = await S.loadPortfolioData();
+      const syms = data.symboles || [];
+      const input = document.getElementById('s-search');
+
+      function render() {
+        const q = input.value.trim().toLowerCase();
+        const filtered = syms.filter(s =>
+          !q || (s.symbole + ' ' + s.nom + ' ' + s.devise + ' ' + s.secteur + ' ' + s.notes).toLowerCase().includes(q)
+        );
+        document.getElementById('sym-tbody').innerHTML = filtered.map(s =>
+          '<tr>' +
+            '<td><span class="symbol-badge">' + S.escapeHtml(s.symbole) + '</span></td>' +
+            '<td style="color:#FFFFFF;font-weight:600;">' + S.escapeHtml(s.nom) + '</td>' +
+            '<td>' + S.escapeHtml(s.devise) + '</td>' +
+            '<td>' + S.escapeHtml(s.secteur) + '</td>' +
+            '<td>' + S.escapeHtml(s.notes) + '</td>' +
+          '</tr>'
+        ).join('') || '<tr><td colspan="5" style="text-align:center;padding:24px;color:#9CA3AF;">Aucun symbole trouvé.</td></tr>';
+      }
+
+      input.addEventListener('input', render);
+      render();
+    })();
+  </script>
+</body>
+</html>
