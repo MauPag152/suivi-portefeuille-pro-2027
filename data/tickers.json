@@ -1,0 +1,10 @@
+{
+  "currency": "CAD",
+  "fxSymbol": "USDCAD=X",
+  "tickers": [
+    "XIC.TO",
+    "XEI.TO",
+    "XEQT.TO",
+    "SPYM"
+  ]
+}
