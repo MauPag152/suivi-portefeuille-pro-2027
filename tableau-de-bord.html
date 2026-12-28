@@ -33,7 +33,7 @@
     <div class="page-header">
       <div>
         <h1 class="page-title">Tableau de bord</h1>
-        <p class="page-subtitle">Indicateurs clés et 4 graphiques interactifs fidèles à l'onglet « Tableau de bord » du classeur.</p>
+        <p class="page-subtitle">Indicateurs clés et 4 graphiques interactifs synchronisés avec vos positions.</p>
       </div>
       <button id="btn-refresh-dash" class="btn btn-secondary" type="button">↻ Actualiser</button>
     </div>
@@ -67,7 +67,7 @@
       <div class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Performance réelle depuis l'achat — 5 titres (%)</h2>
+            <h2 class="card-title" id="chart-perf-title">Performance réelle depuis l'achat (%)</h2>
             <p class="card-subtitle">Démarrage à la date d'achat initiale de chaque titre</p>
           </div>
           <a href="performance.html" style="font-size:0.82rem;font-weight:700;">Plein écran →</a>
@@ -142,7 +142,7 @@
         document.getElementById('d-latent-pct').textContent = S.fmtPct(kpi.unrealizedPct, 2, true);
 
         document.getElementById('d-div').textContent = S.fmtCAD(kpi.annualDividendsCad);
-        document.getElementById('d-div-yield').textContent = 'Rendement div. : ' + S.fmtPct(kpi.divYieldPct) + ' · USD/CAD : ' + Number(data.meta.usdCadRate || 1.4341).toFixed(4);
+        document.getElementById('d-div-yield').textContent = 'Rendement div. : ' + S.fmtPct(kpi.divYieldPct) + ' · USD/CAD : ' + S.fmtRate(data.meta.usdCadRate || 1.4341, 4);
 
         const tEl = document.getElementById('d-total');
         tEl.textContent = (kpi.totalReturnCad >= 0 ? '+' : '') + S.fmtCAD(kpi.totalReturnCad);
@@ -153,20 +153,28 @@
 
         // 1. Performance réelle
         const perf = data.performanceReelle;
+        const perfActive = perf.series.filter(s => !s.hidden);
+        const perfTitleEl = document.getElementById('chart-perf-title');
+        if (perfTitleEl) {
+          perfTitleEl.textContent = 'Performance réelle depuis l\'achat — ' + perfActive.length + ' titre' + (perfActive.length > 1 ? 's' : '') + ' (%)';
+        }
         charts.push(new Chart(document.getElementById('chart-perf'), {
           type: 'line',
           data: {
             labels: perf.dates,
-            datasets: perf.series.filter(s => !s.hidden).map((s, i) => ({
-              label: s.symbol,
-              data: s.data,
-              borderColor: s.color || PALETTE[i % PALETTE.length],
-              backgroundColor: 'transparent',
-              borderWidth: 2.2,
-              pointRadius: 0,
-              pointHoverRadius: 4,
-              tension: 0.2
-            }))
+            datasets: perfActive.map((s, i) => {
+              const nonNullCount = (s.data || []).filter(v => v !== null && v !== undefined).length;
+              return {
+                label: s.label || s.symbol,
+                data: s.data,
+                borderColor: s.color || PALETTE[i % PALETTE.length],
+                backgroundColor: s.color || PALETTE[i % PALETTE.length],
+                borderWidth: 2.2,
+                pointRadius: nonNullCount <= 2 ? 5 : 0,
+                pointHoverRadius: 6,
+                tension: 0.2
+              };
+            })
           },
           options: {
             responsive: true,
@@ -174,7 +182,7 @@
             interaction: { mode: 'index', intersect: false },
             plugins: {
               legend: { position: 'top', labels: { color: '#FFFFFF', font: { weight: '700' } } },
-              tooltip: { callbacks: { label: ctx => ctx.dataset.label + ' : ' + S.fmtPct(ctx.parsed.y, 2, true) } }
+              tooltip: { callbacks: { label: ctx => ctx.parsed.y === null ? ctx.dataset.label + ' : —' : ctx.dataset.label + ' : ' + S.fmtPct(ctx.parsed.y, 2, true) } }
             },
             scales: {
               x: { ticks: { maxTicksLimit: 8, color: '#D1D5DB' } },
@@ -185,13 +193,20 @@
 
         // 2. Répartition par titre (anneau, légende blanche)
         const pos = data.positions || [];
+        const allocItems = pos.map(p => ({
+          label: p.symbole.replace(/^.*:/, ''),
+          value: Number(p.valeurCad) || 0
+        }));
+        if ((Number(data.meta.cashCad) || 0) > 0) {
+          allocItems.push({ label: 'Encaisse', value: Number(data.meta.cashCad) });
+        }
         charts.push(new Chart(document.getElementById('chart-alloc'), {
           type: 'doughnut',
           data: {
-            labels: pos.map(p => p.symbole.replace(/^.*:/, '') + ' (' + S.fmtPct((p.valeurCad / kpi.totalMarketCad) * 100, 1) + ')'),
+            labels: allocItems.map(a => a.label + ' (' + S.fmtPct(kpi.totalMarketCad > 0 ? (a.value / kpi.totalMarketCad) * 100 : 0, 1) + ')'),
             datasets: [{
-              data: pos.map(p => p.valeurCad),
-              backgroundColor: pos.map((_, i) => PALETTE[i % PALETTE.length]),
+              data: allocItems.map(a => a.value),
+              backgroundColor: allocItems.map((_, i) => PALETTE[i % PALETTE.length]),
               borderColor: '#1F2937',
               borderWidth: 2
             }]

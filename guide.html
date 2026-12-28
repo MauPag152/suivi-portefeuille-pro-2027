@@ -37,15 +37,23 @@
     </div>
 
     <div class="callout warn">
-      <strong>Confidentialité prioritaire :</strong> Aucune donnée réelle n'est incluse dans ce dossier et rien n'a été poussé sur GitHub (<code>MauPag152/analyse-bourse-maurice</code> ou autre). Le fichier <code>js/config.js</code> est exclu par <code>.gitignore</code> afin d'éviter toute publication accidentelle de vos URL privées.
+      <strong>Confidentialité prioritaire :</strong> Aucune donnée réelle personnelle n'est incluse dans ce dépôt (<code>MauPag152/suivi-portefeuille-pro-2027</code>). Le fichier <code>js/config.js</code> est conçu pour rester vide sur GitHub afin d'éviter toute publication accidentelle de vos URL privées.
     </div>
 
     <div class="card">
-      <h2 class="card-title" style="margin-bottom:10px;">1. Tester en local (sans rien publier)</h2>
+      <h2 class="card-title" style="margin-bottom:10px;">1. Synchronisation quotidienne automatique (Yahoo Finance)</h2>
+      <ul class="step-list">
+        <li>Le workflow GitHub Actions <code>.github/workflows/update-market-data.yml</code> exécute <code>scripts/fetch_yahoo_data.py</code> du lundi au vendredi.</li>
+        <li>Il met à jour <code>data/market-data.json</code> avec les cours de clôture, l'historique quotidien, les dividendes annuels et le taux <code>USD/CAD</code> pour les titres listés dans <code>data/tickers.json</code>.</li>
+        <li>Toutes les pages du site chargent automatiquement <code>data/market-data.json</code> via <code>js/data-sync.js</code> et recalculent les positions, le tableau de bord, les dividendes projetés, la performance depuis l'achat, le YTD et le répertoire des symboles.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title" style="margin-bottom:10px;">2. Tester en local (sans rien publier)</h2>
       <ol class="step-list">
-        <li>Décompressez l'archive <code>portefeuille-boursier-web.zip</code> sur votre ordinateur.</li>
         <li>Ouvrez simplement <code>index.html</code> dans votre navigateur (mode démo hors ligne immédiatement fonctionnel).</li>
-        <li>Pour utiliser la synchronisation en direct sans blocage CORS local, lancez un petit serveur local dans le dossier :
+        <li>Pour charger <code>data/market-data.json</code> ou une source en direct sans blocage CORS local, lancez un serveur local dans le dossier :
           <pre><code>python3 -m http.server 8080</code></pre>
           puis ouvrez <code>http://localhost:8080</code>.
         </li>
@@ -53,7 +61,7 @@
     </div>
 
     <div class="card">
-      <h2 class="card-title" style="margin-bottom:10px;">2. Activer la mise à jour en temps réel des dividendes</h2>
+      <h2 class="card-title" style="margin-bottom:10px;">3. Activer la mise à jour en temps réel Google Sheets</h2>
       <h3 style="font-size:1rem;color:#38BDF8;margin:14px 0 6px;">Option A — Publication CSV de Google Sheets (plus simple)</h3>
       <ol class="step-list">
         <li>Ouvrez votre classeur Google Sheets <em>Suivi de Portefeuille Boursier — Modèle Pro</em>.</li>
@@ -66,7 +74,7 @@
       <h3 style="font-size:1rem;color:#10B981;margin:18px 0 6px;">Option B — Apps Script Web App JSON (recommandé pour tout contrôler)</h3>
       <ol class="step-list">
         <li>Dans Google Sheets, ouvrez <strong>Extensions → Apps Script</strong>.</li>
-        <li>Copiez le contenu du fichier <code>apps-script/Code.gs.txt</code> fourni dans ce dossier et collez-le dans l'éditeur.</li>
+        <li>Copiez le contenu du fichier <code>apps-script/Code.gs.txt</code> fourni dans ce dépôt et collez-le dans l'éditeur.</li>
         <li>Cliquez sur <strong>Déployer → Nouveau déploiement → Application Web</strong>.</li>
         <li>Copiez l'URL <code>/exec</code> obtenue et collez-la dans <code>dividendes.html</code> (champ <em>endpoint Apps Script Web App JSON</em>) ou dans <code>js/config.js</code> sous <code>appsScriptJsonUrl</code>.</li>
       </ol>
@@ -77,12 +85,12 @@
     </div>
 
     <div class="card">
-      <h2 class="card-title" style="margin-bottom:10px;">3. Règles du modèle Google Sheets</h2>
+      <h2 class="card-title" style="margin-bottom:10px;">4. Règles du modèle Google Sheets</h2>
       <ul class="step-list">
         <li><strong>Historique des transactions :</strong> enregistrez chaque achat, vente, dividende ou cotisation. Laissez le taux de change à <code>1,00</code> pour les titres CAD.</li>
         <li><strong>Positions actuelles :</strong> onglet 100 % automatique — ne modifiez pas les cellules contenant des formules.</li>
         <li><strong>Dividendes annuels (colonne S) :</strong> utilisez le menu <em>Portefeuille Pro → Mettre à jour les dividendes</em> dans Google Sheets pour actualiser les dividendes annuels par action.</li>
-        <li><strong>Taux USD/CAD :</strong> extrait automatiquement via <code>GOOGLEFINANCE("CURRENCY:USDCAD")</code>.</li>
+        <li><strong>Taux USD/CAD :</strong> extrait automatiquement via <code>GOOGLEFINANCE("CURRENCY:USDCAD")</code> (ou <code>USDCAD=X</code> côté Yahoo Finance).</li>
       </ul>
     </div>
   </main>
@@ -94,6 +102,5 @@
   <script src="js/config.js"></script>
   <script src="js/demo-data.js"></script>
   <script src="js/data-sync.js"></script>
-
 </body>
 </html>

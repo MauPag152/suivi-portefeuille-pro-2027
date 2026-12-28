@@ -33,7 +33,7 @@
     <div class="page-header">
       <div>
         <h1 class="page-title">Performance réelle depuis l'achat</h1>
-        <p class="page-subtitle">Graphique multi-courbes interactif (5 emplacements dynamiques) en pourcentage depuis la date réelle d'achat.</p>
+        <p class="page-subtitle">Graphique multi-courbes interactif (5 emplacements dynamiques) en pourcentage depuis la date et le coût moyen d'achat (en devise d'origine).</p>
       </div>
     </div>
 
@@ -45,7 +45,7 @@
       <div class="card-header">
         <div>
           <h2 class="card-title">Évolution cumulée (%)</h2>
-          <p class="card-subtitle">Cliquez sur une légende pour afficher / masquer une courbe</p>
+          <p class="card-subtitle" id="perf-subtitle">Cliquez sur une légende pour afficher / masquer une courbe</p>
         </div>
       </div>
       <div class="chart-box-tall"><canvas id="chart-perf-full"></canvas></div>
@@ -66,15 +66,21 @@
       const data = await S.loadPortfolioData();
       S.renderSyncBanner('sync-banner', data.meta);
 
-      const perf = data.performanceReelle;
+      const perf = data.performanceReelle || { dates: [], series: [] };
       const activeSeries = perf.series.filter(s => !s.hidden);
+      const lastDate = perf.dates.length > 0 ? perf.dates[perf.dates.length - 1] : '';
+      if (lastDate) {
+        document.getElementById('perf-subtitle').textContent = 'Données jusqu\'au ' + lastDate + ' — cliquez sur une légende pour afficher / masquer une courbe';
+      }
 
       document.getElementById('perf-kpis').innerHTML = activeSeries.map(s => {
-        const last = [...s.data].reverse().find(v => v !== null && v !== undefined) || 0;
+        const last = [...s.data].reverse().find(v => v !== null && v !== undefined);
+        const valText = last === undefined ? '—' : S.fmtPct(last, 2, true);
+        const cls = last === undefined ? '' : (last >= 0 ? 'positive' : 'negative');
         return '<div class="kpi-card" style="border-top:3px solid ' + s.color + ';">' +
           '<div class="kpi-label">' + S.escapeHtml(s.label) + '</div>' +
-          '<div class="kpi-value ' + (last >= 0 ? 'positive' : 'negative') + '">' + S.fmtPct(last, 2, true) + '</div>' +
-          '<div class="kpi-meta">Rendement depuis achat</div>' +
+          '<div class="kpi-value ' + cls + '">' + valText + '</div>' +
+          '<div class="kpi-meta">Rendement depuis achat (devise locale)</div>' +
         '</div>';
       }).join('');
 
@@ -82,17 +88,20 @@
         type: 'line',
         data: {
           labels: perf.dates,
-          datasets: perf.series.map(s => ({
-            label: s.label,
-            data: s.data,
-            borderColor: s.color,
-            backgroundColor: 'transparent',
-            borderWidth: 2.5,
-            pointRadius: 0,
-            pointHoverRadius: 5,
-            tension: 0.18,
-            hidden: !!s.hidden
-          }))
+          datasets: perf.series.map(s => {
+            const nonNullCount = (s.data || []).filter(v => v !== null && v !== undefined).length;
+            return {
+              label: s.label,
+              data: s.data,
+              borderColor: s.color,
+              backgroundColor: s.color,
+              borderWidth: 2.5,
+              pointRadius: nonNullCount <= 2 ? 5 : 0,
+              pointHoverRadius: 6,
+              tension: 0.18,
+              hidden: !!s.hidden
+            };
+          })
         },
         options: {
           responsive: true,

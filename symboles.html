@@ -5,6 +5,41 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Symboles — Portefeuille Pro</title>
   <link rel="stylesheet" href="css/style.css" />
+  <style>
+    .sym-del-btn {
+      background: rgba(239, 68, 68, 0.14);
+      color: #FCA5A5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 6px;
+      padding: 4px 8px;
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+    .sym-del-btn:hover { background: rgba(239, 68, 68, 0.28); }
+    .sym-status-msg {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #10B981;
+      margin-left: auto;
+    }
+    .sym-form-grid {
+      display: grid;
+      grid-template-columns: 130px 140px 1.6fr 100px 1.1fr 1.2fr auto;
+      gap: 10px;
+      align-items: end;
+    }
+    @media (max-width: 1120px) {
+      .sym-form-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 680px) {
+      .sym-form-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
 </head>
 <body>
   <header class="topbar">
@@ -32,15 +67,61 @@
     <div class="page-header">
       <div>
         <h1 class="page-title">Répertoire des symboles (Google Finance)</h1>
-        <p class="page-subtitle">Indiquez toujours la bourse avant le symbole : <code>TSE:XXX</code>, <code>CVE:XXX</code>, <code>NYSEARCA:XXX</code> ou <code>NASDAQ:XXX</code>.</p>
+        <p class="page-subtitle">Indiquez toujours la bourse avant le symbole : <code>TSE:XXX</code>, <code>CVE:XXX</code>, <code>NYSEARCA:XXX</code> ou <code>NASDAQ:XXX</code>. Tout symbole ajouté ici apparaît immédiatement dans le menu déroulant de <a href="transactions.html">Transactions</a>.</p>
       </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button type="button" id="btn-copy-tickers" class="btn btn-secondary">⧉ Copier data/tickers.json</button>
+      </div>
+    </div>
+
+    <div id="sync-banner" class="sync-banner"></div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Ajouter un nouveau symbole</h2>
+          <p class="card-subtitle">Mémorisé localement dans votre navigateur et synchronisé avec le menu déroulant de Transactions</p>
+        </div>
+        <span id="sym-status-msg" class="sym-status-msg"></span>
+      </div>
+
+      <form id="sym-add-form" class="sym-form-grid">
+        <div class="field" style="min-width:0;">
+          <label for="new-exchange">Bourse</label>
+          <select id="new-exchange"></select>
+        </div>
+        <div class="field" style="min-width:0;">
+          <label for="new-ticker">Symbole</label>
+          <input type="text" id="new-ticker" placeholder="Ex. ZDV, AAPL" required />
+        </div>
+        <div class="field" style="min-width:0;">
+          <label for="new-name">Nom / Description</label>
+          <input type="text" id="new-name" placeholder="Ex. BMO Canadian Dividend ETF" />
+        </div>
+        <div class="field" style="min-width:0;">
+          <label for="new-currency">Devise</label>
+          <select id="new-currency">
+            <option value="CAD">CAD</option>
+            <option value="USD">USD</option>
+          </select>
+        </div>
+        <div class="field" style="min-width:0;">
+          <label for="new-sector">Secteur</label>
+          <select id="new-sector"></select>
+        </div>
+        <div class="field" style="min-width:0;">
+          <label for="new-notes">Notes (optionnel)</label>
+          <input type="text" id="new-notes" placeholder="Ex. Suivi dividendes..." />
+        </div>
+        <button type="submit" class="btn btn-emerald">+ Ajouter</button>
+      </form>
     </div>
 
     <div class="card">
       <div class="controls-row">
         <div class="field">
           <label for="s-search">Recherche rapide</label>
-          <input type="search" id="s-search" placeholder="Ex. XEI, Vanguard, CAD, Énergie..." />
+          <input type="search" id="s-search" placeholder="Ex. XEI, Vanguard, USD, Énergie..." />
         </div>
       </div>
       <div class="table-wrap">
@@ -48,14 +129,20 @@
           <thead>
             <tr>
               <th>Symbole (Google Finance)</th>
+              <th>Yahoo Finance</th>
+              <th>Statut</th>
               <th>Nom / Description</th>
               <th>Devise</th>
               <th>Secteur</th>
               <th>Notes</th>
+              <th style="text-align:center;">Action</th>
             </tr>
           </thead>
           <tbody id="sym-tbody"></tbody>
         </table>
+      </div>
+      <div class="callout" style="margin-top:14px;margin-bottom:0;">
+        <strong>Astuce GitHub Actions :</strong> Utilisez le bouton <strong>⧉ Copier data/tickers.json</strong> en haut à droite pour obtenir la liste exacte des symboles au format Yahoo Finance (<code>.TO</code>, <code>.V</code>, etc.) à coller dans <code>data/tickers.json</code> sur GitHub afin que les cours et courbes historiques soient téléchargés automatiquement chaque jour.
       </div>
     </div>
   </main>
@@ -70,28 +157,135 @@
   <script>
     (async function () {
       const S = window.PortfolioSync;
-      const data = await S.loadPortfolioData();
-      const syms = data.symboles || [];
-      const input = document.getElementById('s-search');
+      const exSel = document.getElementById('new-exchange');
+      const curSel = document.getElementById('new-currency');
+      const secSel = document.getElementById('new-sector');
+      const tickerIn = document.getElementById('new-ticker');
+      const nameIn = document.getElementById('new-name');
+      const notesIn = document.getElementById('new-notes');
+      const searchIn = document.getElementById('s-search');
+      const statusMsg = document.getElementById('sym-status-msg');
 
-      function render() {
-        const q = input.value.trim().toLowerCase();
+      exSel.innerHTML = S.DEFAULT_EXCHANGES.map(e => '<option value="' + e + '">' + e + '</option>').join('');
+      secSel.innerHTML = S.DEFAULT_SECTORS.map(s => '<option value="' + S.escapeHtml(s) + '">' + S.escapeHtml(s) + '</option>').join('');
+
+      exSel.addEventListener('change', function () {
+        const isUs = ['NYSEARCA', 'NASDAQ', 'NYSE', 'AMEX'].includes(exSel.value);
+        curSel.value = isUs ? 'USD' : 'CAD';
+      });
+
+      function setStatus(msg) {
+        statusMsg.textContent = msg;
+        if (msg) {
+          clearTimeout(setStatus._t);
+          setStatus._t = setTimeout(() => { statusMsg.textContent = ''; }, 4000);
+        }
+      }
+
+      let data = await S.loadPortfolioData();
+
+      async function reloadAndRender(msg) {
+        data = await S.loadPortfolioData();
+        S.renderSyncBanner('sync-banner', data.meta);
+        renderTable();
+        if (msg) setStatus(msg);
+      }
+
+      function renderTable() {
+        const heldSet = new Set((data.positions || []).map(p => p.symbole));
+        const syms = data.symboles || [];
+        const q = searchIn.value.trim().toLowerCase();
+
         const filtered = syms.filter(s =>
-          !q || (s.symbole + ' ' + s.nom + ' ' + s.devise + ' ' + s.secteur + ' ' + s.notes).toLowerCase().includes(q)
+          !q || (s.symbole + ' ' + S.toYahooSymbol(s.symbole) + ' ' + s.nom + ' ' + s.devise + ' ' + s.secteur + ' ' + (s.notes || '')).toLowerCase().includes(q)
         );
-        document.getElementById('sym-tbody').innerHTML = filtered.map(s =>
-          '<tr>' +
+
+        document.getElementById('sym-tbody').innerHTML = filtered.map(s => {
+          const isHeld = heldSet.has(s.symbole) || s.enPortefeuille === true;
+          const badge = isHeld
+            ? '<span class="type-badge type-achat">En portefeuille</span>'
+            : '<span class="type-badge type-autre">Référence</span>';
+          const actionCell = (!isHeld && s.isCustom)
+            ? '<button type="button" class="sym-del-btn" data-del="' + S.escapeHtml(s.symbole) + '" title="Supprimer ce symbole personnalisé">🗑</button>'
+            : (isHeld ? '<span style="color:#6B7280;font-size:0.76rem;">Actif</span>' : '<span style="color:#6B7280;font-size:0.76rem;">Défaut</span>');
+
+          return '<tr>' +
             '<td><span class="symbol-badge">' + S.escapeHtml(s.symbole) + '</span></td>' +
+            '<td style="color:#9CA3AF;font-family:monospace;font-size:0.82rem;">' + S.escapeHtml(S.toYahooSymbol(s.symbole)) + '</td>' +
+            '<td>' + badge + '</td>' +
             '<td style="color:#FFFFFF;font-weight:600;">' + S.escapeHtml(s.nom) + '</td>' +
             '<td>' + S.escapeHtml(s.devise) + '</td>' +
             '<td>' + S.escapeHtml(s.secteur) + '</td>' +
-            '<td>' + S.escapeHtml(s.notes) + '</td>' +
-          '</tr>'
-        ).join('') || '<tr><td colspan="5" style="text-align:center;padding:24px;color:#9CA3AF;">Aucun symbole trouvé.</td></tr>';
+            '<td>' + S.escapeHtml(s.notes || '') + '</td>' +
+            '<td style="text-align:center;">' + actionCell + '</td>' +
+          '</tr>';
+        }).join('') || '<tr><td colspan="8" style="text-align:center;padding:24px;color:#9CA3AF;">Aucun symbole trouvé.</td></tr>';
       }
 
-      input.addEventListener('input', render);
-      render();
+      document.getElementById('sym-add-form').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        let rawTicker = tickerIn.value.trim().toUpperCase();
+        if (!rawTicker) return;
+
+        let fullSym;
+        if (rawTicker.includes(':')) {
+          fullSym = rawTicker;
+        } else {
+          fullSym = exSel.value + ':' + rawTicker;
+        }
+
+        const custom = S.getCustomSymbols();
+        const existingIdx = custom.findIndex(c => String(c.symbole).toUpperCase() === fullSym);
+        const entry = {
+          symbole: fullSym,
+          nom: nameIn.value.trim() || fullSym,
+          devise: curSel.value,
+          secteur: secSel.value,
+          notes: notesIn.value.trim() || 'Ajouté manuellement'
+        };
+
+        if (existingIdx >= 0) {
+          custom[existingIdx] = entry;
+        } else {
+          custom.push(entry);
+        }
+        S.saveCustomSymbols(custom);
+
+        tickerIn.value = '';
+        nameIn.value = '';
+        notesIn.value = '';
+        await reloadAndRender('✓ ' + fullSym + ' ajouté — disponible dans Transactions');
+      });
+
+      document.getElementById('sym-tbody').addEventListener('click', async function (e) {
+        const btn = e.target.closest('button[data-del]');
+        if (!btn) return;
+        const sym = btn.dataset.del;
+        if (!window.confirm('Supprimer le symbole personnalisé ' + sym + ' du répertoire ?')) return;
+        const custom = S.getCustomSymbols().filter(c => String(c.symbole).toUpperCase() !== sym.toUpperCase());
+        S.saveCustomSymbols(custom);
+        await reloadAndRender('✓ ' + sym + ' supprimé du répertoire');
+      });
+
+      document.getElementById('btn-copy-tickers').addEventListener('click', async function () {
+        const yahooList = [...new Set((data.symboles || []).map(s => S.toYahooSymbol(s.symbole)).filter(Boolean))];
+        const jsonText = JSON.stringify({
+          currency: 'CAD',
+          fxSymbol: 'USDCAD=X',
+          tickers: yahooList
+        }, null, 2);
+
+        try {
+          await navigator.clipboard.writeText(jsonText);
+          setStatus('✓ data/tickers.json copié (' + yahooList.length + ' titres)');
+        } catch (_) {
+          window.prompt('Copiez ce contenu dans data/tickers.json sur GitHub :', jsonText);
+        }
+      });
+
+      searchIn.addEventListener('input', renderTable);
+      S.renderSyncBanner('sync-banner', data.meta);
+      renderTable();
     })();
   </script>
 </body>

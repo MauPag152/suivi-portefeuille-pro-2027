@@ -94,13 +94,13 @@
       </a>
       <a href="comparaison-ytd.html" class="hub-card">
         <span class="hub-tag amber">Comparaison YTD</span>
-        <h3>Évolution annuelle 2026</h3>
+        <h3>Évolution annuelle</h3>
         <p>Rendements cumulés depuis le début de l'année (YTD) pour vos titres de référence.</p>
       </a>
       <a href="symboles.html" class="hub-card">
         <span class="hub-tag">Répertoire</span>
         <h3>Symboles Google Finance</h3>
-        <p>Liste de référence des symboles (TSE, CVE, NYSEARCA, NASDAQ) avec recherche rapide.</p>
+        <p>Liste de référence des symboles (TSE, CVE, NYSEARCA, NASDAQ) synchronisée avec vos positions.</p>
       </a>
       <a href="guide.html" class="hub-card">
         <span class="hub-tag purple">Documentation</span>
@@ -135,7 +135,7 @@
       document.getElementById('kpi-dividends').textContent = S.fmtCAD(kpi.annualDividendsCad);
       document.getElementById('kpi-div-yield').textContent = 'Rendement estimé : ' + S.fmtPct(kpi.divYieldPct);
 
-      document.getElementById('kpi-fx').textContent = Number(data.meta.usdCadRate || 1.4341).toFixed(4);
+      document.getElementById('kpi-fx').textContent = S.fmtRate(data.meta.usdCadRate || 1.4341, 4);
       document.getElementById('kpi-positions-count').textContent = (data.positions || []).length + ' positions suivies';
     })();
   </script>

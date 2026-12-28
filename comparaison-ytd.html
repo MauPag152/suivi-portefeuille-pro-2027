@@ -32,8 +32,8 @@
   <main class="container">
     <div class="page-header">
       <div>
-        <h1 class="page-title">Comparaison YTD 2026</h1>
-        <p class="page-subtitle">Rendement cumulé depuis le début de l'année (Year-To-Date) basé sur l'onglet « Comparaison YTD ».</p>
+        <h1 class="page-title" id="ytd-title">Comparaison YTD</h1>
+        <p class="page-subtitle">Rendement cumulé depuis le début de l'année (Year-To-Date) synchronisé avec les titres de vos positions.</p>
       </div>
     </div>
 
@@ -45,7 +45,7 @@
       <div class="card-header">
         <div>
           <h2 class="card-title">Courbes comparatives YTD (%)</h2>
-          <p class="card-subtitle">Base 0,00 % au 2 janvier 2026</p>
+          <p class="card-subtitle" id="ytd-subtitle">Base 0,00 % au premier jour de bourse de l'année</p>
         </div>
       </div>
       <div class="chart-box-tall"><canvas id="chart-ytd-full"></canvas></div>
@@ -66,15 +66,27 @@
       const data = await S.loadPortfolioData();
       S.renderSyncBanner('sync-banner', data.meta);
 
-      const ytd = data.comparaisonYtd;
+      const ytd = data.comparaisonYtd || { dates: [], series: [] };
       const activeSeries = ytd.series.filter(s => !s.hidden);
+      const firstDate = ytd.dates.length > 0 ? ytd.dates[0] : '';
+      const lastDate = ytd.dates.length > 0 ? ytd.dates[ytd.dates.length - 1] : '';
+      const year = firstDate ? firstDate.slice(0, 4) : '';
+
+      if (year) {
+        document.getElementById('ytd-title').textContent = 'Comparaison YTD ' + year;
+      }
+      if (firstDate && lastDate) {
+        document.getElementById('ytd-subtitle').textContent = 'Base 0,00 % au ' + firstDate + ' — données jusqu\'au ' + lastDate;
+      }
 
       document.getElementById('ytd-kpis').innerHTML = activeSeries.map(s => {
-        const last = [...s.data].reverse().find(v => v !== null && v !== undefined) || 0;
+        const last = [...s.data].reverse().find(v => v !== null && v !== undefined);
+        const valText = last === undefined ? '—' : S.fmtPct(last, 2, true);
+        const cls = last === undefined ? '' : (last >= 0 ? 'positive' : 'negative');
         return '<div class="kpi-card" style="border-top:3px solid ' + s.color + ';">' +
           '<div class="kpi-label">' + S.escapeHtml(s.label) + ' (YTD)</div>' +
-          '<div class="kpi-value ' + (last >= 0 ? 'positive' : 'negative') + '">' + S.fmtPct(last, 2, true) + '</div>' +
-          '<div class="kpi-meta">Depuis le 2 janv. 2026</div>' +
+          '<div class="kpi-value ' + cls + '">' + valText + '</div>' +
+          '<div class="kpi-meta">' + (firstDate ? 'Depuis le ' + S.escapeHtml(firstDate) : 'Depuis début d\'année') + '</div>' +
         '</div>';
       }).join('');
 
@@ -82,16 +94,19 @@
         type: 'line',
         data: {
           labels: ytd.dates,
-          datasets: activeSeries.map(s => ({
-            label: s.label,
-            data: s.data,
-            borderColor: s.color,
-            backgroundColor: 'transparent',
-            borderWidth: 2.5,
-            pointRadius: 0,
-            pointHoverRadius: 5,
-            tension: 0.18
-          }))
+          datasets: activeSeries.map(s => {
+            const nonNullCount = (s.data || []).filter(v => v !== null && v !== undefined).length;
+            return {
+              label: s.label,
+              data: s.data,
+              borderColor: s.color,
+              backgroundColor: s.color,
+              borderWidth: 2.5,
+              pointRadius: nonNullCount <= 2 ? 5 : 0,
+              pointHoverRadius: 6,
+              tension: 0.18
+            };
+          })
         },
         options: {
           responsive: true,

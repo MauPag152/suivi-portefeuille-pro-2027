@@ -33,7 +33,7 @@
     <div class="page-header">
       <div>
         <h1 class="page-title">Suivi des dividendes — Temps réel</h1>
-        <p class="page-subtitle">Calendrier mensuel Janvier–Décembre, détail par titre et synchronisation en direct Google Sheets (CSV ou Apps Script JSON).</p>
+        <p class="page-subtitle">Calendrier mensuel Janvier–Décembre, détail par titre synchronisé avec vos positions et connexion Google Sheets (CSV ou Apps Script JSON).</p>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
         <button id="btn-sync-now" class="btn btn-emerald" type="button">↻ Actualiser maintenant</button>
@@ -106,11 +106,11 @@
               </select>
             </div>
             <button type="submit" class="btn btn-primary">Enregistrer & Synchroniser</button>
-            <button type="button" id="btn-reset-cfg" class="btn btn-danger">Mode démo</button>
+            <button type="button" id="btn-reset-cfg" class="btn btn-danger">Mode auto Yahoo</button>
           </div>
         </form>
         <div class="callout" style="margin-top:14px;margin-bottom:0;">
-          Astuce confidentialité : laissez ces champs vides ou utilisez un fichier <code>js/config.js</code> local ignoré par Git. En l'absence d'URL, le site bascule automatiquement sur le <strong>mode démo hors ligne</strong>.
+          Astuce : sans URL Google Sheets, toutes les pages se synchronisent automatiquement avec <code>data/market-data.json</code> (mis à jour quotidiennement par GitHub Actions / Yahoo Finance), ou basculent sur le <strong>mode démo hors ligne</strong> si le fichier est inaccessible.
         </div>
       </div>
     </div>
@@ -119,7 +119,7 @@
       <div class="card-header">
         <div>
           <h2 class="card-title">Détail des dividendes par titre</h2>
-          <p class="card-subtitle">Valeurs nettes converties en dollars canadiens (CAD)</p>
+          <p class="card-subtitle">Valeurs nettes annuelles projetées converties en dollars canadiens (CAD)</p>
         </div>
       </div>
       <div class="table-wrap">
@@ -192,7 +192,7 @@
 
         document.getElementById('div-annual').textContent = S.fmtCAD(annualTotal);
         document.getElementById('div-monthly-avg').textContent = 'Moyenne mensuelle : ' + S.fmtCAD(avgMonthly);
-        document.getElementById('div-fx').textContent = Number(data.meta.usdCadRate || 1.4341).toFixed(4);
+        document.getElementById('div-fx').textContent = S.fmtRate(data.meta.usdCadRate || 1.4341, 4);
         document.getElementById('div-best-amt').textContent = S.fmtCAD(best.montantCad);
         document.getElementById('div-best-month').textContent = 'Mois de ' + best.mois;
 
@@ -233,7 +233,7 @@
             '<td class="num">' + (r.devise === 'USD' ? S.fmtUSD(r.dividendeAction, 4) : S.fmtCAD(r.dividendeAction, 4)) + '</td>' +
             '<td class="num">' + (r.devise === 'USD' ? S.fmtUSD(r.montantBrut) : S.fmtCAD(r.montantBrut)) + '</td>' +
             '<td class="num">' + (r.devise === 'USD' ? S.fmtUSD(r.impotRetenu) : S.fmtCAD(r.impotRetenu)) + '</td>' +
-            '<td class="num">' + Number(r.tauxChange || 1).toFixed(4) + '</td>' +
+            '<td class="num">' + S.fmtRate(r.tauxChange || 1, 4) + '</td>' +
             '<td class="num positive" style="font-weight:700;">' + S.fmtCAD(r.montantNetCad) + '</td>' +
             '<td>' + S.escapeHtml(r.drip || 'Non') + '</td>' +
             '<td>' + S.escapeHtml(r.notes || '') + '</td>' +
@@ -244,7 +244,6 @@
           '<tr><td colspan="9">Total des lignes (' + rows.length + ')</td><td class="num positive">' + S.fmtCAD(totalNet) + '</td><td colspan="2"></td></tr>';
       }
 
-      // Initialiser le formulaire avec la config existante
       const cfg = S.getSettings();
       document.getElementById('cfg-csv').value = cfg.dividendsCsvUrl || '';
       document.getElementById('cfg-json').value = cfg.appsScriptJsonUrl || '';
