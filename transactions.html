@@ -1,1 +1,696 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Historique des transactions — Portefeuille Pro</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    .tx-edit-select,
+    .tx-edit-input {
+      background: #0F172A;
+      border: 1px solid #374151;
+      color: #FFFFFF;
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-family: inherit;
+      outline: none;
+      width: 100%;
+      min-width: 72px;
+    }
+    .tx-edit-select:focus,
+    .tx-edit-input:focus {
+      border-color: #38BDF8;
+    }
+    .tx-edit-input.num-in { text-align: right; font-variant-numeric: tabular-nums; }
+    .tx-edit-input.num-qty { min-width: 80px; }
+    .tx-edit-input.num-price { min-width: 96px; }
+    .tx-edit-input.num-fee { min-width: 74px; }
+    .tx-edit-input.num-fx { min-width: 90px; }
+    .tx-edit-input.date-in { min-width: 130px; }
+    .tx-edit-input.notes-in { min-width: 150px; }
+    .tx-edit-select.compte-sel { min-width: 120px; }
+    .tx-edit-select.type-sel { min-width: 108px; }
+    .tx-edit-select.sym-sel { min-width: 152px; }
+    .tx-edit-select.dev-sel { min-width: 68px; }
+    .tx-edit-select.type-sel.is-achat { border-color: rgba(16, 185, 129, 0.55); color: #6EE7B7; font-weight: 700; }
+    .tx-edit-select.type-sel.is-vente { border-color: rgba(239, 68, 68, 0.55); color: #FCA5A5; font-weight: 700; }
+    .tx-edit-select.type-sel.is-dividende { border-color: rgba(245, 158, 11, 0.55); color: #FCD34D; font-weight: 700; }
+    .tx-edit-select.type-sel.is-autre { border-color: rgba(59, 130, 246, 0.55); color: #93C5FD; font-weight: 700; }
+    .tx-titre-cell {
+      min-width: 150px;
+      max-width: 210px;
+      color: #FFFFFF;
+      font-weight: 600;
+      font-size: 0.8rem;
+      line-height: 1.3;
+    }
+    .tx-del-btn {
+      background: rgba(239, 68, 68, 0.14);
+      color: #FCA5A5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 6px;
+      padding: 5px 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+    .tx-del-btn:hover { background: rgba(239, 68, 68, 0.28); }
+    .tx-add-row-btn {
+      background: #10B981;
+      color: #06281E;
+      border: 1px solid #10B981;
+      border-radius: 6px;
+      padding: 6px 10px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .tx-add-row-btn:hover { opacity: 0.92; }
+    tr.tx-new-row td {
+      background: rgba(16, 185, 129, 0.08);
+      border-top: 2px dashed rgba(16, 185, 129, 0.45);
+      border-bottom: 1px solid rgba(16, 185, 129, 0.25);
+    }
+    tr.tx-new-row:hover td {
+      background: rgba(16, 185, 129, 0.12);
+    }
+    .tx-new-label {
+      display: block;
+      font-size: 0.68rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #6EE7B7;
+      margin-bottom: 3px;
+    }
+    table.tx-table th.col-action,
+    table.tx-table td.col-action {
+      position: sticky;
+      right: 0;
+      background: #1F2937;
+      z-index: 2;
+      box-shadow: -4px 0 10px rgba(0, 0, 0, 0.35);
+      text-align: center;
+      white-space: nowrap;
+    }
+    table.tx-table thead th.col-action {
+      background: #111827;
+      z-index: 3;
+    }
+    table.tx-table tr.tx-new-row td.col-action {
+      background: #16302B;
+    }
+    .tx-actions-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .tx-save-status {
+      margin-left: auto;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #10B981;
+    }
+    table.tx-table td {
+      padding: 7px 6px;
+    }
+    table.tx-table thead th {
+      padding: 10px 7px;
+      font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-icon">PP</span>
+        <span>Portefeuille Pro</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-label="Ouvrir le menu">☰ Menu</button>
+      <nav class="nav-links" aria-label="Navigation principale">
+          <a href="index.html" class="nav-link">Accueil</a>
+          <a href="tableau-de-bord.html" class="nav-link">Tableau de bord</a>
+          <a href="positions.html" class="nav-link">Positions</a>
+          <a href="transactions.html" class="nav-link active">Transactions</a>
+          <a href="dividendes.html" class="nav-link">Dividendes</a>
+          <a href="performance.html" class="nav-link">Performance</a>
+          <a href="comparaison-ytd.html" class="nav-link">YTD</a>
+          <a href="symboles.html" class="nav-link">Symboles</a>
+          <a href="guide.html" class="nav-link">Guide</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Historique des transactions</h1>
+        <p class="page-subtitle">Modifiez vos transactions existantes ou utilisez la ligne verte « Nouvelle transaction » en bas du tableau pour ajouter un autre symbole : toutes les autres pages se synchronisent automatiquement.</p>
+      </div>
+    </div>
+
+    <div id="sync-banner" class="sync-banner"></div>
+
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Transactions enregistrées</div>
+        <div class="kpi-value" id="tx-kpi-count">—</div>
+        <div class="kpi-meta" id="tx-kpi-pos-count">—</div>
+      </div>
+      <div class="kpi-card accent-emerald">
+        <div class="kpi-label">Total Achats (CAD)</div>
+        <div class="kpi-value" id="tx-kpi-buys">—</div>
+        <div class="kpi-meta">Coût net investi cumulé</div>
+      </div>
+      <div class="kpi-card accent-orange">
+        <div class="kpi-label">Total Ventes (CAD)</div>
+        <div class="kpi-value" id="tx-kpi-sells">—</div>
+        <div class="kpi-meta" id="tx-kpi-realized">Gain réalisé : —</div>
+      </div>
+      <div class="kpi-card accent-sky">
+        <div class="kpi-label">Valeur marchande synchronisée</div>
+        <div class="kpi-value" id="tx-kpi-market">—</div>
+        <div class="kpi-meta" id="tx-kpi-div">Div. annuels est. : —</div>
+      </div>
+    </section>
+
+    <div class="card">
+      <div class="tx-actions-bar">
+        <button type="button" id="btn-add-tx" class="btn btn-emerald">+ Ajouter une ligne</button>
+        <button type="button" id="btn-export-tx" class="btn btn-secondary">↓ Exporter JSON</button>
+        <label class="btn btn-secondary" for="input-import-tx" style="cursor:pointer;">↑ Importer JSON</label>
+        <input type="file" id="input-import-tx" accept=".json,application/json" style="display:none;" />
+        <button type="button" id="btn-reset-tx" class="btn btn-danger">↺ Réinitialiser (démo)</button>
+        <span id="tx-save-status" class="tx-save-status"></span>
+      </div>
+
+      <div class="controls-row">
+        <div class="field compact">
+          <label for="t-type">Filtrer par type</label>
+          <select id="t-type"><option value="">Tous les types</option></select>
+        </div>
+        <div class="field compact">
+          <label for="t-compte">Filtrer par compte</label>
+          <select id="t-compte"><option value="">Tous les comptes</option></select>
+        </div>
+        <div class="field compact">
+          <label for="t-symbole">Filtrer par symbole</label>
+          <select id="t-symbole"><option value="">Tous les symboles</option></select>
+        </div>
+        <div class="field">
+          <label for="t-search">Recherche libre</label>
+          <input type="search" id="t-search" placeholder="Date, titre, note..." />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="tx-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Compte</th>
+              <th>Type</th>
+              <th>Symbole</th>
+              <th>Titre</th>
+              <th class="num">Qté</th>
+              <th class="num">Prix unit.</th>
+              <th class="num">Frais</th>
+              <th>Devise</th>
+              <th class="num">Taux CAD</th>
+              <th class="num">Montant net (CAD)</th>
+              <th>Notes</th>
+              <th class="col-action">Action</th>
+            </tr>
+          </thead>
+          <tbody id="tx-tbody"></tbody>
+          <tbody id="tx-new-tbody"></tbody>
+          <tfoot id="tx-tfoot"></tfoot>
+        </table>
+      </div>
+
+      <div class="callout" style="margin-top:14px;margin-bottom:0;">
+        <strong>Confidentialité & sauvegarde :</strong> Vos modifications sont mémorisées uniquement dans le <code>localStorage</code> de votre navigateur (rien n'est envoyé vers GitHub). Pour ajouter un nouveau symbole absent de la liste, choisissez <strong>« + Autre symbole… »</strong> dans le menu déroulant <em>Symbole</em>. Utilisez <strong>Exporter JSON</strong> pour garder une copie sur votre PC.
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    Suivi de Portefeuille Boursier — Modèle Pro · Mode local / confidentialité respectée (aucun envoi automatique vers GitHub).
+  </footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/demo-data.js"></script>
+  <script src="js/data-sync.js"></script>
+  <script>
+    (async function () {
+      const S = window.PortfolioSync;
+      let data = await S.loadPortfolioData();
+      let txs = (data.transactions || []).map(t => S.normalizeTransaction(t, data.meta.usdCadRate));
+
+      const tType = document.getElementById('t-type');
+      const tCompte = document.getElementById('t-compte');
+      const tSym = document.getElementById('t-symbole');
+      const tSearch = document.getElementById('t-search');
+      const statusEl = document.getElementById('tx-save-status');
+      const DRAFT_KEY = 'portefeuille_pro_tx_draft_v1';
+
+      function saveDraftToStorage() {
+        try {
+          if (draft && ((Number(draft.quantite) || 0) > 0 || (Number(draft.prixUnitaire) || 0) > 0 || (draft.notes || '').trim())) {
+            localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+          } else {
+            localStorage.removeItem(DRAFT_KEY);
+          }
+        } catch (_) {}
+      }
+
+      function loadDraftFromStorage() {
+        try {
+          const raw = localStorage.getItem(DRAFT_KEY);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            return S.normalizeTransaction(parsed, Number(data.meta.usdCadRate) || 1.4341);
+          }
+        } catch (_) {}
+        return null;
+      }
+
+      function clearDraftStorage() {
+        try { localStorage.removeItem(DRAFT_KEY); } catch (_) {}
+      }
+
+      function getSymbolCatalog() {
+        const map = new Map();
+        (data.symboles || []).forEach(s => {
+          if (!s || !s.symbole) return;
+          map.set(s.symbole.toUpperCase(), {
+            symbole: s.symbole.toUpperCase(),
+            titre: s.nom || s.symbole,
+            devise: s.devise || S.guessCurrencyFromSymbol(s.symbole),
+            secteur: s.secteur || 'FNB / Indice'
+          });
+        });
+        txs.forEach(t => {
+          if (!t.symbole) return;
+          const sym = t.symbole.toUpperCase();
+          if (!map.has(sym)) {
+            map.set(sym, {
+              symbole: sym,
+              titre: t.titre || sym,
+              devise: t.devise || S.guessCurrencyFromSymbol(sym),
+              secteur: t.secteur || 'FNB / Indice'
+            });
+          }
+        });
+        return map;
+      }
+
+      function createDefaultDraft() {
+        const catalog = getSymbolCatalog();
+        const held = new Set(txs.map(t => t.symbole));
+        const unheld = [...catalog.keys()].find(sym => !held.has(sym));
+        const defSym = unheld || (catalog.has('TSE:VFV') ? 'TSE:VFV' : ([...catalog.keys()][0] || 'TSE:VFV'));
+        const info = catalog.get(defSym) || { titre: defSym, devise: S.guessCurrencyFromSymbol(defSym), secteur: 'FNB / Indice' };
+        const fxDefault = Number(data.meta.usdCadRate) || 1.4341;
+
+        return S.normalizeTransaction({
+          date: new Date().toISOString().slice(0, 10),
+          compte: 'CELI',
+          type: 'Achat',
+          symbole: defSym,
+          titre: info.titre,
+          secteur: info.secteur,
+          quantite: 0,
+          prixUnitaire: 0,
+          frais: 0,
+          devise: info.devise,
+          tauxChange: info.devise === 'USD' ? fxDefault : 1.0,
+          notes: ''
+        }, fxDefault);
+      }
+
+      let draft = loadDraftFromStorage() || createDefaultDraft();
+
+      function getAccountOptions() {
+        return [...new Set([...S.DEFAULT_ACCOUNTS, ...txs.map(t => t.compte).filter(Boolean), draft.compte].filter(Boolean))];
+      }
+
+      function getTypeOptions() {
+        return [...new Set([...S.DEFAULT_TX_TYPES, ...txs.map(t => t.type).filter(Boolean), draft.type].filter(Boolean))];
+      }
+
+      function fillFilterSelect(sel, defaultLabel, values) {
+        const prev = sel.value;
+        sel.innerHTML = '<option value="">' + S.escapeHtml(defaultLabel) + '</option>' +
+          [...new Set(values.filter(Boolean))].map(v =>
+            '<option value="' + S.escapeHtml(v) + '"' + (v === prev ? ' selected' : '') + '>' + S.escapeHtml(v) + '</option>'
+          ).join('');
+      }
+
+      function refreshFilters() {
+        fillFilterSelect(tType, 'Tous les types', getTypeOptions());
+        fillFilterSelect(tCompte, 'Tous les comptes', txs.map(t => t.compte));
+        fillFilterSelect(tSym, 'Tous les symboles', [...getSymbolCatalog().keys()]);
+      }
+
+      function typeClass(t) {
+        const l = String(t || '').toLowerCase();
+        if (l.includes('achat')) return 'is-achat';
+        if (l.includes('vente')) return 'is-vente';
+        if (l.includes('div')) return 'is-dividende';
+        return 'is-autre';
+      }
+
+      function setStatus(msg) {
+        statusEl.textContent = msg;
+        if (msg) {
+          clearTimeout(setStatus._timer);
+          setStatus._timer = setTimeout(() => { statusEl.textContent = ''; }, 4000);
+        }
+      }
+
+      function updateSummaryKPIs(freshData) {
+        const kpi = S.computeSummary(freshData);
+        const allTx = freshData.transactions || [];
+        const buys = allTx.filter(t => String(t.type).toLowerCase().includes('achat')).reduce((s, t) => s + (Number(t.montantNetCad) || 0), 0);
+        const sells = allTx.filter(t => String(t.type).toLowerCase().includes('vente')).reduce((s, t) => s + (Number(t.montantNetCad) || 0), 0);
+        const realized = Number(freshData.meta.realizedGainCad) || 0;
+
+        document.getElementById('tx-kpi-count').textContent = S.fmtNum(allTx.length, 0);
+        document.getElementById('tx-kpi-pos-count').textContent = (freshData.positions || []).length + ' position(s) active(s)';
+        document.getElementById('tx-kpi-buys').textContent = S.fmtCAD(buys);
+        document.getElementById('tx-kpi-sells').textContent = S.fmtCAD(sells);
+        document.getElementById('tx-kpi-realized').textContent = 'Gain réalisé : ' + (realized >= 0 ? '+' : '') + S.fmtCAD(realized);
+        document.getElementById('tx-kpi-market').textContent = S.fmtCAD(kpi.totalMarketCad);
+        document.getElementById('tx-kpi-div').textContent = 'Div. annuels est. : ' + S.fmtCAD(kpi.annualDividendsCad);
+      }
+
+      async function persistAndSync(msg) {
+        S.saveCustomTransactions(txs);
+        data = await S.loadPortfolioData();
+        txs = (data.transactions || []).map(t => S.normalizeTransaction(t, data.meta.usdCadRate));
+        S.renderSyncBanner('sync-banner', data.meta);
+        updateSummaryKPIs(data);
+        refreshFilters();
+        if (msg) setStatus(msg);
+      }
+
+      function buildSelectOptions(list, selected, extraOption) {
+        const opts = list.map(v =>
+          '<option value="' + S.escapeHtml(v) + '"' + (v === selected ? ' selected' : '') + '>' + S.escapeHtml(v) + '</option>'
+        ).join('');
+        return extraOption ? (opts + extraOption) : opts;
+      }
+
+      function promptCustomSymbol() {
+        const entered = window.prompt('Entrez le symbole Google Finance (ex. TSE:VFV, TSE:ZDV, NASDAQ:AAPL, NYSEARCA:VOO) :', '');
+        if (!entered || !entered.trim()) return null;
+        return entered.trim().toUpperCase();
+      }
+
+      function applySymbolToTx(tx, sym) {
+        const fxDefault = Number(data.meta.usdCadRate) || 1.4341;
+        const catalog = getSymbolCatalog();
+        const info = catalog.get(sym);
+        tx.symbole = sym;
+        if (info) {
+          tx.titre = info.titre;
+          tx.secteur = info.secteur;
+          tx.devise = info.devise;
+          tx.tauxChange = info.devise === 'USD' ? fxDefault : 1.0;
+        } else {
+          tx.titre = sym;
+          tx.devise = S.guessCurrencyFromSymbol(sym);
+          tx.tauxChange = tx.devise === 'USD' ? fxDefault : 1.0;
+        }
+      }
+
+      function renderNewRow() {
+        const accounts = getAccountOptions();
+        const types = getTypeOptions();
+        const symSet = [...new Set([...getSymbolCatalog().keys(), draft.symbole].filter(Boolean))];
+        const symOpts = buildSelectOptions(symSet, draft.symbole, '<option value="__CUSTOM__">+ Autre symbole…</option>');
+
+        document.getElementById('tx-new-tbody').innerHTML =
+          '<tr class="tx-new-row">' +
+            '<td><span class="tx-new-label">Nouvelle ligne</span><input type="date" class="tx-edit-input date-in" data-draft="date" value="' + S.escapeHtml(draft.date) + '" /></td>' +
+            '<td><span class="tx-new-label">Compte</span><select class="tx-edit-select compte-sel" data-draft="compte">' + buildSelectOptions(accounts, draft.compte) + '</select></td>' +
+            '<td><span class="tx-new-label">Type</span><select class="tx-edit-select type-sel ' + typeClass(draft.type) + '" data-draft="type">' + buildSelectOptions(types, draft.type) + '</select></td>' +
+            '<td><span class="tx-new-label">Symbole</span><select class="tx-edit-select sym-sel" data-draft="symbole">' + symOpts + '</select></td>' +
+            '<td class="tx-titre-cell"><span class="tx-new-label">Titre (auto)</span>' + S.escapeHtml(draft.titre) + '</td>' +
+            '<td><span class="tx-new-label">Qté</span><input type="number" step="any" min="0" class="tx-edit-input num-in num-qty" data-draft="quantite" value="' + S.escapeHtml(draft.quantite) + '" /></td>' +
+            '<td><span class="tx-new-label">Prix unit.</span><input type="number" step="any" min="0" class="tx-edit-input num-in num-price" data-draft="prixUnitaire" value="' + S.escapeHtml(draft.prixUnitaire) + '" /></td>' +
+            '<td><span class="tx-new-label">Frais</span><input type="number" step="any" min="0" class="tx-edit-input num-in num-fee" data-draft="frais" value="' + S.escapeHtml(draft.frais) + '" /></td>' +
+            '<td><span class="tx-new-label">Devise</span><select class="tx-edit-select dev-sel" data-draft="devise">' + buildSelectOptions(S.DEFAULT_CURRENCIES, draft.devise) + '</select></td>' +
+            '<td><span class="tx-new-label">Taux CAD</span><input type="number" step="0.0001" min="0.0001" class="tx-edit-input num-in num-fx" data-draft="tauxChange" value="' + S.escapeHtml(draft.tauxChange) + '" /></td>' +
+            '<td class="num" style="color:#6EE7B7;font-weight:700;"><span class="tx-new-label">Net (CAD)</span>' + S.fmtCAD(draft.montantNetCad) + '</td>' +
+            '<td><span class="tx-new-label">Notes</span><input type="text" class="tx-edit-input notes-in" data-draft="notes" value="' + S.escapeHtml(draft.notes || '') + '" placeholder="Note…" /></td>' +
+            '<td class="col-action" style="vertical-align:bottom;"><button type="button" class="tx-add-row-btn" data-action="commit-draft">+ Ajouter</button></td>' +
+          '</tr>';
+      }
+
+      function renderTable() {
+        const q = tSearch.value.trim().toLowerCase();
+        const accounts = getAccountOptions();
+        const types = getTypeOptions();
+        const symList = [...getSymbolCatalog().keys()];
+
+        const indexed = txs.map((t, idx) => ({ t, idx })).filter(({ t }) => {
+          if (tType.value && t.type !== tType.value) return false;
+          if (tCompte.value && t.compte !== tCompte.value) return false;
+          if (tSym.value && t.symbole !== tSym.value) return false;
+          if (q && !(t.date + ' ' + t.symbole + ' ' + t.titre + ' ' + (t.notes || '') + ' ' + t.compte + ' ' + t.type).toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const totalNetShown = indexed.reduce((s, item) => s + (Number(item.t.montantNetCad) || 0), 0);
+
+        document.getElementById('tx-tbody').innerHTML = indexed.map(({ t, idx }) => {
+          const symOpts = buildSelectOptions(symList, t.symbole, '<option value="__CUSTOM__">+ Autre symbole…</option>');
+          return '<tr data-idx="' + idx + '">' +
+            '<td><input type="date" class="tx-edit-input date-in" data-field="date" value="' + S.escapeHtml(t.date) + '" /></td>' +
+            '<td><select class="tx-edit-select compte-sel" data-field="compte">' + buildSelectOptions(accounts, t.compte) + '</select></td>' +
+            '<td><select class="tx-edit-select type-sel ' + typeClass(t.type) + '" data-field="type">' + buildSelectOptions(types, t.type) + '</select></td>' +
+            '<td><select class="tx-edit-select sym-sel" data-field="symbole">' + symOpts + '</select></td>' +
+            '<td class="tx-titre-cell">' + S.escapeHtml(t.titre) + '</td>' +
+            '<td><input type="number" step="any" min="0" class="tx-edit-input num-in num-qty" data-field="quantite" value="' + S.escapeHtml(t.quantite) + '" /></td>' +
+            '<td><input type="number" step="any" min="0" class="tx-edit-input num-in num-price" data-field="prixUnitaire" value="' + S.escapeHtml(t.prixUnitaire) + '" /></td>' +
+            '<td><input type="number" step="any" min="0" class="tx-edit-input num-in num-fee" data-field="frais" value="' + S.escapeHtml(t.frais) + '" /></td>' +
+            '<td><select class="tx-edit-select dev-sel" data-field="devise">' + buildSelectOptions(S.DEFAULT_CURRENCIES, t.devise) + '</select></td>' +
+            '<td><input type="number" step="0.0001" min="0.0001" class="tx-edit-input num-in num-fx" data-field="tauxChange" value="' + S.escapeHtml(t.tauxChange) + '" /></td>' +
+            '<td class="num" style="color:#FFFFFF;font-weight:700;">' + S.fmtCAD(t.montantNetCad) + '</td>' +
+            '<td><input type="text" class="tx-edit-input notes-in" data-field="notes" value="' + S.escapeHtml(t.notes || '') + '" placeholder="Note…" /></td>' +
+            '<td class="col-action"><button type="button" class="tx-del-btn" data-action="delete" title="Supprimer cette transaction">🗑</button></td>' +
+          '</tr>';
+        }).join('') || '<tr><td colspan="13" style="text-align:center;padding:24px;color:#9CA3AF;">Aucune transaction ne correspond aux filtres.</td></tr>';
+
+        renderNewRow();
+
+        document.getElementById('tx-tfoot').innerHTML =
+          '<tr><td colspan="10">Total affiché (' + indexed.length + ' transaction(s))</td><td class="num">' + S.fmtCAD(totalNetShown) + '</td><td colspan="2"></td></tr>';
+      }
+
+      // Édition directe d'une transaction existante
+      document.getElementById('tx-tbody').addEventListener('change', async function (e) {
+        const el = e.target;
+        const field = el.dataset.field;
+        if (!field) return;
+        const tr = el.closest('tr');
+        const idx = Number(tr && tr.dataset.idx);
+        if (!Number.isInteger(idx) || !txs[idx]) return;
+
+        const tx = Object.assign({}, txs[idx]);
+        const fxDefault = Number(data.meta.usdCadRate) || 1.4341;
+
+        if (field === 'symbole') {
+          let val = el.value;
+          if (val === '__CUSTOM__') {
+            val = promptCustomSymbol();
+            if (!val) { renderTable(); return; }
+          }
+          applySymbolToTx(tx, val);
+        } else if (field === 'devise') {
+          tx.devise = el.value;
+          tx.tauxChange = tx.devise === 'USD' ? (tx.tauxChange > 1 ? tx.tauxChange : fxDefault) : 1.0;
+        } else if (field === 'quantite' || field === 'prixUnitaire' || field === 'frais' || field === 'tauxChange') {
+          tx[field] = Number(el.value) || 0;
+        } else {
+          tx[field] = el.value;
+        }
+
+        txs[idx] = S.normalizeTransaction(tx, fxDefault);
+        await persistAndSync('✓ Enregistré — toutes les pages sont synchronisées');
+        renderTable();
+      });
+
+      document.getElementById('tx-tbody').addEventListener('click', async function (e) {
+        const btn = e.target.closest('button[data-action="delete"]');
+        if (!btn) return;
+        const tr = btn.closest('tr');
+        const idx = Number(tr && tr.dataset.idx);
+        if (!Number.isInteger(idx) || !txs[idx]) return;
+        const item = txs[idx];
+        if (!window.confirm('Supprimer la transaction ' + item.type + ' ' + item.symbole + ' (' + item.date + ') ?')) return;
+        txs.splice(idx, 1);
+        await persistAndSync('✓ Transaction supprimée — pages synchronisées');
+        renderTable();
+      });
+
+      // Édition de la nouvelle ligne en bas du tableau (auto-sauvegarde dès Qté > 0 et Prix > 0)
+      document.getElementById('tx-new-tbody').addEventListener('input', function (e) {
+        const el = e.target;
+        const field = el.dataset.draft;
+        if (!field) return;
+        const fxDefault = Number(data.meta.usdCadRate) || 1.4341;
+        if (field === 'quantite' || field === 'prixUnitaire' || field === 'frais' || field === 'tauxChange') {
+          draft[field] = Number(el.value) || 0;
+        } else {
+          draft[field] = el.value;
+        }
+        draft = S.normalizeTransaction(draft, fxDefault);
+        saveDraftToStorage();
+      });
+
+      document.getElementById('tx-new-tbody').addEventListener('change', async function (e) {
+        const el = e.target;
+        const field = el.dataset.draft;
+        if (!field) return;
+        const fxDefault = Number(data.meta.usdCadRate) || 1.4341;
+
+        if (field === 'symbole') {
+          let val = el.value;
+          if (val === '__CUSTOM__') {
+            val = promptCustomSymbol();
+            if (!val) { renderNewRow(); return; }
+          }
+          applySymbolToTx(draft, val);
+        } else if (field === 'devise') {
+          draft.devise = el.value;
+          draft.tauxChange = draft.devise === 'USD' ? (draft.tauxChange > 1 ? draft.tauxChange : fxDefault) : 1.0;
+        } else if (field === 'quantite' || field === 'prixUnitaire' || field === 'frais' || field === 'tauxChange') {
+          draft[field] = Number(el.value) || 0;
+        } else {
+          draft[field] = el.value;
+        }
+
+        draft = S.normalizeTransaction(draft, fxDefault);
+        saveDraftToStorage();
+
+        // Ajout et synchronisation automatiques dès que la quantité ET le prix unitaire sont renseignés
+        const isCash = String(draft.type).toLowerCase().includes('cotis') || String(draft.type).toLowerCase().includes('retrait');
+        if (!isCash && draft.symbole && draft.quantite > 0 && draft.prixUnitaire > 0) {
+          await commitDraft();
+          return;
+        }
+
+        renderNewRow();
+      });
+
+      async function commitDraft() {
+        const fxDefault = Number(data.meta.usdCadRate) || 1.4341;
+        const clean = S.normalizeTransaction(draft, fxDefault);
+        const isCash = String(clean.type).toLowerCase().includes('cotis') || String(clean.type).toLowerCase().includes('retrait');
+        if (!clean.symbole && !isCash) {
+          window.alert('Veuillez sélectionner un symbole.');
+          return;
+        }
+        txs.push(clean);
+        clearDraftStorage();
+        draft = createDefaultDraft();
+        tType.value = '';
+        tCompte.value = '';
+        tSym.value = '';
+        tSearch.value = '';
+        await persistAndSync('✓ ' + clean.symbole + ' enregistré automatiquement — toutes les pages sont synchronisées');
+        renderTable();
+      }
+
+      document.getElementById('tx-new-tbody').addEventListener('click', function (e) {
+        if (e.target.closest('button[data-action="commit-draft"]')) {
+          commitDraft();
+        }
+      });
+
+      document.getElementById('btn-add-tx').addEventListener('click', async function () {
+        if ((Number(draft.quantite) || 0) > 0 || (Number(draft.prixUnitaire) || 0) > 0) {
+          await commitDraft();
+          return;
+        }
+        // Si la ligne verte est encore vide, on y place le curseur directement
+        const qtyInput = document.querySelector('#tx-new-tbody input[data-draft="quantite"]');
+        if (qtyInput) {
+          qtyInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          qtyInput.focus();
+          qtyInput.select();
+          setStatus('Remplissez la ligne verte puis cliquez sur « + Ajouter »');
+        }
+      });
+
+      document.getElementById('btn-export-tx').addEventListener('click', function () {
+        const blob = new Blob([JSON.stringify(txs, null, 2)], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'transactions-portefeuille-' + new Date().toISOString().slice(0, 10) + '.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        setStatus('✓ Fichier JSON exporté');
+      });
+
+      document.getElementById('input-import-tx').addEventListener('change', function (e) {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async function () {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!Array.isArray(parsed)) throw new Error('Le fichier JSON doit contenir un tableau de transactions.');
+            const fxDefault = Number(data.meta.usdCadRate) || 1.4341;
+            txs = parsed.map(t => S.normalizeTransaction(t, fxDefault));
+            draft = createDefaultDraft();
+            await persistAndSync('✓ ' + txs.length + ' transaction(s) importée(s) — pages synchronisées');
+            renderTable();
+          } catch (err) {
+            window.alert('Importation impossible : ' + err.message);
+          } finally {
+            e.target.value = '';
+          }
+        };
+        reader.readAsText(file, 'utf-8');
+      });
+
+      document.getElementById('btn-reset-tx').addEventListener('click', async function () {
+        if (!window.confirm('Réinitialiser toutes vos modifications locales et revenir aux transactions par défaut ?')) return;
+        S.resetCustomTransactions();
+        clearDraftStorage();
+        data = await S.loadPortfolioData();
+        txs = (data.transactions || []).map(t => S.normalizeTransaction(t, data.meta.usdCadRate));
+        draft = createDefaultDraft();
+        S.renderSyncBanner('sync-banner', data.meta);
+        updateSummaryKPIs(data);
+        refreshFilters();
+        renderTable();
+        setStatus('↺ Transactions réinitialisées');
+      });
+
+      [tType, tCompte, tSym].forEach(el => el.addEventListener('change', renderTable));
+      tSearch.addEventListener('input', renderTable);
+
+      S.renderSyncBanner('sync-banner', data.meta);
+      updateSummaryKPIs(data);
+      refreshFilters();
+      renderTable();
+    })();
+  </script>
+</body>
+</html>
 
