@@ -1,1 +1,128 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Comparaison YTD — Portefeuille Pro</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-icon">PP</span>
+        <span>Portefeuille Pro</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-label="Ouvrir le menu">☰ Menu</button>
+      <nav class="nav-links" aria-label="Navigation principale">
+          <a href="index.html" class="nav-link">Accueil</a>
+          <a href="tableau-de-bord.html" class="nav-link">Tableau de bord</a>
+          <a href="positions.html" class="nav-link">Positions</a>
+          <a href="transactions.html" class="nav-link">Transactions</a>
+          <a href="dividendes.html" class="nav-link">Dividendes</a>
+          <a href="performance.html" class="nav-link">Performance</a>
+          <a href="comparaison-ytd.html" class="nav-link active">YTD</a>
+          <a href="symboles.html" class="nav-link">Symboles</a>
+          <a href="guide.html" class="nav-link">Guide</a>
+      </nav>
+    </div>
+  </header>
 
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title" id="ytd-title">Comparaison YTD</h1>
+        <p class="page-subtitle">Rendement cumulé depuis le début de l'année (Year-To-Date) synchronisé avec les titres de vos positions.</p>
+      </div>
+    </div>
+
+    <div id="sync-banner" class="sync-banner"></div>
+
+    <section class="kpi-grid" id="ytd-kpis"></section>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Courbes comparatives YTD (%)</h2>
+          <p class="card-subtitle" id="ytd-subtitle">Base 0,00 % au premier jour de bourse de l'année</p>
+        </div>
+      </div>
+      <div class="chart-box-tall"><canvas id="chart-ytd-full"></canvas></div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    Suivi de Portefeuille Boursier — Modèle Pro · Mode local / confidentialité respectée (aucun envoi automatique vers GitHub).
+  </footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/demo-data.js"></script>
+  <script src="js/data-sync.js"></script>
+  <script>
+    (async function () {
+      const S = window.PortfolioSync;
+      S.applyChartTheme();
+      const data = await S.loadPortfolioData();
+      S.renderSyncBanner('sync-banner', data.meta);
+
+      const ytd = data.comparaisonYtd || { dates: [], series: [] };
+      const activeSeries = ytd.series.filter(s => !s.hidden);
+      const firstDate = ytd.dates.length > 0 ? ytd.dates[0] : '';
+      const lastDate = ytd.dates.length > 0 ? ytd.dates[ytd.dates.length - 1] : '';
+      const year = firstDate ? firstDate.slice(0, 4) : '';
+
+      if (year) {
+        document.getElementById('ytd-title').textContent = 'Comparaison YTD ' + year;
+      }
+      if (firstDate && lastDate) {
+        document.getElementById('ytd-subtitle').textContent = 'Base 0,00 % au ' + firstDate + ' — données jusqu\'au ' + lastDate;
+      }
+
+      document.getElementById('ytd-kpis').innerHTML = activeSeries.map(s => {
+        const last = [...s.data].reverse().find(v => v !== null && v !== undefined);
+        const valText = last === undefined ? '—' : S.fmtPct(last, 2, true);
+        const cls = last === undefined ? '' : (last >= 0 ? 'positive' : 'negative');
+        return '<div class="kpi-card" style="border-top:3px solid ' + s.color + ';">' +
+          '<div class="kpi-label">' + S.escapeHtml(s.label) + ' (YTD)</div>' +
+          '<div class="kpi-value ' + cls + '">' + valText + '</div>' +
+          '<div class="kpi-meta">' + (firstDate ? 'Depuis le ' + S.escapeHtml(firstDate) : 'Depuis début d\'année') + '</div>' +
+        '</div>';
+      }).join('');
+
+      new Chart(document.getElementById('chart-ytd-full'), {
+        type: 'line',
+        data: {
+          labels: ytd.dates,
+          datasets: activeSeries.map(s => {
+            const nonNullCount = (s.data || []).filter(v => v !== null && v !== undefined).length;
+            return {
+              label: s.label,
+              data: s.data,
+              borderColor: s.color,
+              backgroundColor: s.color,
+              borderWidth: 2.5,
+              pointRadius: nonNullCount <= 2 ? 5 : 0,
+              pointHoverRadius: 6,
+              tension: 0.18
+            };
+          })
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', labels: { color: '#FFFFFF', font: { weight: '700' } } },
+            tooltip: { callbacks: { label: ctx => ctx.parsed.y === null ? ctx.dataset.label + ' : —' : ctx.dataset.label + ' : ' + S.fmtPct(ctx.parsed.y, 2, true) } }
+          },
+          scales: {
+            x: { ticks: { maxTicksLimit: 12, color: '#D1D5DB' } },
+            y: { ticks: { callback: v => v + ' %', color: '#D1D5DB' } }
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
