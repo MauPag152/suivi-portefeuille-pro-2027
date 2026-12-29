@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-12-27T23:55:42Z",
+  "updatedAt": "2026-12-29T04:05:05Z",
   "baseCurrency": "CAD",
-  "usdCad": 1.4348,
+  "usdCad": 1.4358,
   "tickers": {
     "XIC.TO": {
       "symbol": "XIC.TO",
@@ -3070,17 +3070,13 @@
       "symbol": "SPYM",
       "name": "State Street SPDR Portfolio S&P 500 ETF",
       "currency": "USD",
-      "price": 87.07,
-      "previousClose": 81.46,
-      "change": 5.61,
-      "changePct": 6.89,
+      "price": 86.89,
+      "previousClose": 81.22,
+      "change": 5.67,
+      "changePct": 6.98,
       "annualDividend": 0.988,
-      "dividendYield": 1.13,
+      "dividendYield": 1.14,
       "history": [
-        {
-          "date": "2025-12-26",
-          "close": 81.22
-        },
         {
           "date": "2025-12-29",
           "close": 80.92
@@ -4080,6 +4076,10 @@
         {
           "date": "2026-12-24",
           "close": 87.07
+        },
+        {
+          "date": "2026-12-28",
+          "close": 86.89
         }
       ]
     }
