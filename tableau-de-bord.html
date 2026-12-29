@@ -119,7 +119,7 @@
   <script>
     (function () {
       const S = window.PortfolioSync;
-      const PALETTE = ['#3B82F6', '#F97316', '#38BDF8', '#F59E0B', '#A855F7', '#10B981'];
+      const PALETTE = S.SERIES_PALETTE || ['#3B82F6', '#F97316', '#38BDF8', '#F59E0B', '#A855F7', '#10B981'];
       let charts = [];
 
       function destroyCharts() {
@@ -142,7 +142,7 @@
         document.getElementById('d-latent-pct').textContent = S.fmtPct(kpi.unrealizedPct, 2, true);
 
         document.getElementById('d-div').textContent = S.fmtCAD(kpi.annualDividendsCad);
-        document.getElementById('d-div-yield').textContent = 'Rendement div. : ' + S.fmtPct(kpi.divYieldPct) + ' · USD/CAD : ' + S.fmtRate(data.meta.usdCadRate || 1.4341, 4);
+        document.getElementById('d-div-yield').textContent = 'Rend. : ' + S.fmtPct(kpi.divYieldPct) + ' · YoC : ' + S.fmtPct(kpi.yieldOnCostPct) + (kpi.annualUsWithholdingCad > 0 ? ' · Ret. US : -' + S.fmtCAD(kpi.annualUsWithholdingCad) : '');
 
         const tEl = document.getElementById('d-total');
         tEl.textContent = (kpi.totalReturnCad >= 0 ? '+' : '') + S.fmtCAD(kpi.totalReturnCad);
