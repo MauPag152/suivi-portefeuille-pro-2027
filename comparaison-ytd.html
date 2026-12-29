@@ -33,7 +33,7 @@
     <div class="page-header">
       <div>
         <h1 class="page-title" id="ytd-title">Comparaison YTD</h1>
-        <p class="page-subtitle">Rendement cumulé depuis le début de l'année (Year-To-Date) synchronisé avec les titres de vos positions.</p>
+        <p class="page-subtitle">Rendement cumulé depuis le début de l'année (Year-To-Date) pour tous vos titres uniques, sans limite de courbes.</p>
       </div>
     </div>
 
@@ -76,7 +76,7 @@
         document.getElementById('ytd-title').textContent = 'Comparaison YTD ' + year;
       }
       if (firstDate && lastDate) {
-        document.getElementById('ytd-subtitle').textContent = 'Base 0,00 % au ' + firstDate + ' — données jusqu\'au ' + lastDate;
+        document.getElementById('ytd-subtitle').textContent = activeSeries.length + ' courbe(s) active(s) · Base 0,00 % au ' + firstDate + ' — données jusqu\'au ' + lastDate;
       }
 
       document.getElementById('ytd-kpis').innerHTML = activeSeries.map(s => {
