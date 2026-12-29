@@ -70,12 +70,12 @@
       <a href="tableau-de-bord.html" class="hub-card">
         <span class="hub-tag">Tableau de bord</span>
         <h3>Synthèse & 4 graphiques</h3>
-        <p>KPI principaux, performance réelle 5 titres, anneau de répartition, dividendes mensuels et valeur par compte CAD.</p>
+        <p>KPI principaux, performance réelle multi-titres, anneau de répartition, dividendes mensuels et valeur par compte CAD.</p>
       </a>
       <a href="positions.html" class="hub-card">
         <span class="hub-tag sky">Positions actuelles</span>
         <h3>Détail des détentions</h3>
-        <p>Filtres par compte et symbole, coût moyen, valeur marchande, gain latent et revenu annuel estimé.</p>
+        <p>Filtres par compte et symbole, coût moyen, valeur marchande, gain latent, Yield on Cost (YoC) et revenu net estimé.</p>
       </a>
       <a href="transactions.html" class="hub-card">
         <span class="hub-tag purple">Historique</span>
@@ -85,12 +85,12 @@
       <a href="dividendes.html" class="hub-card">
         <span class="hub-tag emerald">Temps réel</span>
         <h3>Suivi des dividendes</h3>
-        <p>Calendrier Janvier–Décembre, total projeté, taux USD/CAD et synchro CSV / Apps Script JSON configurable.</p>
+        <p>Calendrier mensuel, graphique annuel, YoC, retenue d'impôt US 15 % auto (0 % en REER) et synchro Google Sheets.</p>
       </a>
       <a href="performance.html" class="hub-card">
         <span class="hub-tag orange">Performance réelle</span>
         <h3>Courbes depuis l'achat</h3>
-        <p>Comparaison multi-courbes interactive (5 emplacements dynamiques) en pourcentage depuis la date réelle d'achat.</p>
+        <p>Comparaison multi-courbes interactive (sans limite de titres) en pourcentage depuis la date réelle d'achat.</p>
       </a>
       <a href="comparaison-ytd.html" class="hub-card">
         <span class="hub-tag amber">Comparaison YTD</span>
@@ -133,7 +133,7 @@
       document.getElementById('kpi-unrealized-pct').textContent = S.fmtPct(kpi.unrealizedPct, 2, true);
 
       document.getElementById('kpi-dividends').textContent = S.fmtCAD(kpi.annualDividendsCad);
-      document.getElementById('kpi-div-yield').textContent = 'Rendement estimé : ' + S.fmtPct(kpi.divYieldPct);
+      document.getElementById('kpi-div-yield').textContent = 'Rend. : ' + S.fmtPct(kpi.divYieldPct) + ' · YoC : ' + S.fmtPct(kpi.yieldOnCostPct);
 
       document.getElementById('kpi-fx').textContent = S.fmtRate(data.meta.usdCadRate || 1.4341, 4);
       document.getElementById('kpi-positions-count').textContent = (data.positions || []).length + ' positions suivies';
