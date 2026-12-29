@@ -16,7 +16,7 @@
   const DEFAULT_ACCOUNTS = ['CELI', 'REER', 'CELIAPP', 'Non enregistré', 'REEE', 'Autre'];
   const DEFAULT_TX_TYPES = ['Achat', 'Vente', 'Dividende', 'Cotisation', 'Retrait'];
   const DEFAULT_CURRENCIES = ['CAD', 'USD'];
-  const DEFAULT_EXCHANGES = ['TSE', 'CVE', 'NYSEARCA', 'NASDAQ', 'NYSE', 'AMEX'];
+  const DEFAULT_EXCHANGES = ['TSE', 'CVE', 'NEO', 'CBOE', 'NYSEARCA', 'NASDAQ', 'NYSE', 'AMEX'];
   const DEFAULT_SECTORS = [
     'FNB / Indice', 'Énergie & Dividendes', 'Services financiers', 'Technologie',
     'Santé', 'Industrie', 'Immobilier', 'Consommation', 'Services publics', 'Matériaux', 'Autre'
@@ -24,7 +24,7 @@
 
   // Fréquence de distribution connue pour la ventilation mensuelle projetée
   // (tous les autres titres sont ventilés trimestriellement : mars, juin, sept., déc.)
-  const MONTHLY_DIV_SYMBOLS = new Set(['TSE:XEI']);
+  const MONTHLY_DIV_SYMBOLS = new Set(['TSE:XEI', 'TSE:CASH']);
 
   function round2(n) {
     return Math.round((Number(n) || 0) * 100) / 100;
@@ -35,6 +35,7 @@
     if (!s) return '';
     if (s.startsWith('TSE:')) return s.slice(4) + '.TO';
     if (s.startsWith('CVE:')) return s.slice(4) + '.V';
+    if (s.startsWith('NEO:') || s.startsWith('CBOE:')) return s.split(':').slice(1).join(':') + '.NE';
     if (s.includes(':')) return s.split(':').slice(1).join(':');
     return s;
   }
