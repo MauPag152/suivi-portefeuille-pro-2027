@@ -33,7 +33,7 @@
     <div class="page-header">
       <div>
         <h1 class="page-title">Performance réelle depuis l'achat</h1>
-        <p class="page-subtitle">Graphique multi-courbes interactif (5 emplacements dynamiques) en pourcentage depuis la date et le coût moyen d'achat (en devise d'origine).</p>
+        <p class="page-subtitle">Graphique multi-courbes interactif (sans limite de titres) en pourcentage depuis la date et le coût moyen d'achat (en devise d'origine).</p>
       </div>
     </div>
 
@@ -70,7 +70,7 @@
       const activeSeries = perf.series.filter(s => !s.hidden);
       const lastDate = perf.dates.length > 0 ? perf.dates[perf.dates.length - 1] : '';
       if (lastDate) {
-        document.getElementById('perf-subtitle').textContent = 'Données jusqu\'au ' + lastDate + ' — cliquez sur une légende pour afficher / masquer une courbe';
+        document.getElementById('perf-subtitle').textContent = activeSeries.length + ' courbe(s) active(s) · données jusqu\'au ' + lastDate + ' — cliquez sur une légende pour afficher / masquer une courbe';
       }
 
       document.getElementById('perf-kpis').innerHTML = activeSeries.map(s => {
@@ -88,7 +88,7 @@
         type: 'line',
         data: {
           labels: perf.dates,
-          datasets: perf.series.map(s => {
+          datasets: activeSeries.map(s => {
             const nonNullCount = (s.data || []).filter(v => v !== null && v !== undefined).length;
             return {
               label: s.label,
@@ -98,8 +98,7 @@
               borderWidth: 2.5,
               pointRadius: nonNullCount <= 2 ? 5 : 0,
               pointHoverRadius: 6,
-              tension: 0.18,
-              hidden: !!s.hidden
+              tension: 0.18
             };
           })
         },
