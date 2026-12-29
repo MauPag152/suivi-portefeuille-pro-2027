@@ -32,7 +32,7 @@
     <div class="page-header">
       <div>
         <h1 class="page-title">Positions actuelles</h1>
-        <p class="page-subtitle">Détail des positions par compte, rendement latent et revenu annuel de dividendes estimé.</p>
+        <p class="page-subtitle">Détail des positions par compte, rendement latent, Yield on Cost (YoC) et revenu annuel net estimé (retenue US 15 % selon le compte).</p>
       </div>
     </div>
 
@@ -70,7 +70,8 @@
               <th class="num">Gain (%)</th>
               <th class="num">Poids (%)</th>
               <th class="num">Rend. div. (%)</th>
-              <th class="num">Revenu est. (CAD)</th>
+              <th class="num" title="Yield on Cost : rendement des dividendes calculé sur votre coût d'achat initial">YoC (%)</th>
+              <th class="num">Revenu net (CAD)</th>
             </tr>
           </thead>
           <tbody id="pos-tbody"></tbody>
@@ -127,12 +128,17 @@
         const totalRev = filtered.reduce((s, p) => s + (Number(p.revenuAnnuelEstimeCad) || 0), 0);
         const totalGainPct = totalCost > 0 ? (totalGain / totalCost) * 100 : 0;
         const totalYield = totalVal > 0 ? (totalRev / totalVal) * 100 : 0;
+        const totalYoC = totalCost > 0 ? (totalRev / totalCost) * 100 : 0;
         const totalWeight = filtered.length > 0 && totalVal > 0 ? 100 : 0;
 
         const tbody = document.getElementById('pos-tbody');
         tbody.innerHTML = filtered.map(p => {
           const gVal = Number(p.gainLatentCad) || 0;
           const gCls = gVal >= 0 ? 'positive' : 'negative';
+          const yocVal = Number.isFinite(Number(p.yieldOnCostPct)) ? Number(p.yieldOnCostPct) : (Number(p.coutTotalCad) > 0 ? ((Number(p.revenuAnnuelEstimeCad) || 0) / Number(p.coutTotalCad)) * 100 : 0);
+          const taxTag = (Number(p.retenueUsCad) || 0) > 0
+            ? ' <span style="display:block;font-size:0.7rem;color:#F87171;font-weight:600;">(-15 % US)</span>'
+            : (p.exempteRetenueUs ? ' <span style="display:block;font-size:0.7rem;color:#10B981;font-weight:600;">(0 % REER)</span>' : '');
           return '<tr>' +
             '<td><span class="account-badge">' + S.escapeHtml(p.compte) + '</span></td>' +
             '<td><span class="symbol-badge">' + S.escapeHtml(p.symbole) + '</span></td>' +
@@ -146,9 +152,10 @@
             '<td class="num ' + gCls + '" style="font-weight:700;">' + S.fmtPct(p.gainLatentPct, 2, true) + '</td>' +
             '<td class="num">' + S.fmtPct(totalVal > 0 ? (p.valeurCad / totalVal) * 100 : 0) + '</td>' +
             '<td class="num">' + S.fmtPct(p.rendementDividendePct) + '</td>' +
-            '<td class="num positive" style="font-weight:700;">' + S.fmtCAD(p.revenuAnnuelEstimeCad) + '</td>' +
+            '<td class="num" style="color:#38BDF8;font-weight:700;">' + S.fmtPct(yocVal) + '</td>' +
+            '<td class="num positive" style="font-weight:700;">' + S.fmtCAD(p.revenuAnnuelEstimeCad) + taxTag + '</td>' +
           '</tr>';
-        }).join('') || '<tr><td colspan="13" style="text-align:center;padding:24px;color:#9CA3AF;">Aucune position ne correspond aux filtres.</td></tr>';
+        }).join('') || '<tr><td colspan="14" style="text-align:center;padding:24px;color:#9CA3AF;">Aucune position ne correspond aux filtres.</td></tr>';
 
         document.getElementById('pos-tfoot').innerHTML =
           '<tr>' +
@@ -158,6 +165,7 @@
             '<td class="num ' + (totalGain >= 0 ? 'positive' : 'negative') + '">' + S.fmtPct(totalGainPct, 2, true) + '</td>' +
             '<td class="num">' + S.fmtPct(totalWeight) + '</td>' +
             '<td class="num">' + S.fmtPct(totalYield) + '</td>' +
+            '<td class="num" style="color:#38BDF8;font-weight:700;">' + S.fmtPct(totalYoC) + '</td>' +
             '<td class="num positive">' + S.fmtCAD(totalRev) + '</td>' +
           '</tr>';
       }
