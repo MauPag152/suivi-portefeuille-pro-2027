@@ -33,9 +33,13 @@
     <div class="page-header">
       <div>
         <h1 class="page-title">Suivi des dividendes — Temps réel</h1>
-        <p class="page-subtitle">Calendrier mensuel Janvier–Décembre, détail par titre synchronisé avec vos positions et connexion Google Sheets (CSV ou Apps Script JSON).</p>
+        <p class="page-subtitle">Calendrier mensuel, graphique annuel (historique & projection), Yield on Cost (YoC), retenue d'impôt US 15 % automatique (0 % en REER/FERR/CRI) et connexion Google Sheets.</p>
       </div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+        <label style="display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:10px;background:#1F2937;border:1px solid #374151;font-size:0.86rem;font-weight:700;cursor:pointer;color:#F3F4F6;">
+          <input type="checkbox" id="toggle-us-tax" style="width:16px;height:16px;accent-color:#F59E0B;cursor:pointer;" />
+          Retenue US 15 % (0 % REER/FERR/CRI)
+        </label>
         <button id="btn-sync-now" class="btn btn-emerald" type="button">↻ Actualiser maintenant</button>
       </div>
     </div>
@@ -44,24 +48,24 @@
 
     <section class="kpi-grid">
       <div class="kpi-card accent-emerald">
-        <div class="kpi-label">Total annuel projeté (CAD)</div>
+        <div class="kpi-label">Total annuel net projeté (CAD)</div>
         <div class="kpi-value" id="div-annual">—</div>
         <div class="kpi-meta" id="div-monthly-avg">Moyenne mensuelle : —</div>
       </div>
       <div class="kpi-card accent-sky">
-        <div class="kpi-label">Taux USD / CAD appliqué</div>
-        <div class="kpi-value" id="div-fx">—</div>
-        <div class="kpi-meta">Conversion des versements USD</div>
+        <div class="kpi-label">Yield on Cost (YoC)</div>
+        <div class="kpi-value" id="div-yoc">—</div>
+        <div class="kpi-meta" id="div-yield-cur">Rendement actuel : —</div>
       </div>
       <div class="kpi-card accent-amber">
-        <div class="kpi-label">Meilleur mois</div>
-        <div class="kpi-value" id="div-best-amt">—</div>
-        <div class="kpi-meta" id="div-best-month">—</div>
+        <div class="kpi-label">Retenue US estimée (15 %)</div>
+        <div class="kpi-value" id="div-us-tax">—</div>
+        <div class="kpi-meta" id="div-gross-total">Brut annuel : —</div>
       </div>
       <div class="kpi-card accent-purple">
-        <div class="kpi-label">Actualisation automatique</div>
-        <div class="kpi-value" id="div-auto-status">Désactivée</div>
-        <div class="kpi-meta" id="div-countdown">Mode manuel / à la demande</div>
+        <div class="kpi-label">Meilleur mois / Taux USD/CAD</div>
+        <div class="kpi-value" id="div-best-amt">—</div>
+        <div class="kpi-meta" id="div-best-month">—</div>
       </div>
     </section>
 
@@ -79,12 +83,28 @@
       <div class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Configuration de la synchronisation en direct</h2>
-            <p class="card-subtitle">Stockée localement dans votre navigateur (jamais envoyée à un serveur tiers)</p>
+            <h2 class="card-title">Dividendes par année (CAD)</h2>
+            <p class="card-subtitle">Historique reçu (transactions) vs projection annuelle nette et retenue US 15 %</p>
           </div>
         </div>
+        <div class="chart-box"><canvas id="chart-div-yearly"></canvas></div>
+      </div>
+    </div>
 
-        <form id="sync-form" style="display:flex;flex-direction:column;gap:12px;">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Configuration de la synchronisation en direct</h2>
+          <p class="card-subtitle">Stockée localement dans votre navigateur (jamais envoyée à un serveur tiers)</p>
+        </div>
+        <div style="font-size:0.84rem;color:#D1D5DB;">
+          Actualisation auto : <strong id="div-auto-status" style="color:#FFFFFF;">Désactivée</strong>
+          <span id="div-countdown" style="color:#9CA3AF;margin-left:6px;">(Mode manuel)</span>
+        </div>
+      </div>
+
+      <form id="sync-form" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="charts-grid" style="margin-bottom:0;gap:12px;">
           <div class="field">
             <label for="cfg-csv">URL CSV publiée Google Sheets (onglet « Suivi des dividendes »)</label>
             <input type="url" id="cfg-csv" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv&gid=..." />
@@ -93,25 +113,25 @@
             <label for="cfg-json">OU endpoint Apps Script Web App JSON (prioritaire si renseigné)</label>
             <input type="url" id="cfg-json" placeholder="https://script.google.com/macros/s/.../exec" />
           </div>
-          <div class="controls-row" style="margin-bottom:0;">
-            <div class="field compact">
-              <label for="cfg-interval">Actualisation auto</label>
-              <select id="cfg-interval">
-                <option value="0">Désactivée</option>
-                <option value="1">Toutes les 1 min</option>
-                <option value="5">Toutes les 5 min</option>
-                <option value="15">Toutes les 15 min</option>
-                <option value="30">Toutes les 30 min</option>
-                <option value="60">Toutes les 60 min</option>
-              </select>
-            </div>
-            <button type="submit" class="btn btn-primary">Enregistrer & Synchroniser</button>
-            <button type="button" id="btn-reset-cfg" class="btn btn-danger">Mode auto Yahoo</button>
-          </div>
-        </form>
-        <div class="callout" style="margin-top:14px;margin-bottom:0;">
-          Astuce : sans URL Google Sheets, toutes les pages se synchronisent automatiquement avec <code>data/market-data.json</code> (mis à jour quotidiennement par GitHub Actions / Yahoo Finance), ou basculent sur le <strong>mode démo hors ligne</strong> si le fichier est inaccessible.
         </div>
+        <div class="controls-row" style="margin-bottom:0;">
+          <div class="field compact">
+            <label for="cfg-interval">Actualisation auto</label>
+            <select id="cfg-interval">
+              <option value="0">Désactivée</option>
+              <option value="1">Toutes les 1 min</option>
+              <option value="5">Toutes les 5 min</option>
+              <option value="15">Toutes les 15 min</option>
+              <option value="30">Toutes les 30 min</option>
+              <option value="60">Toutes les 60 min</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary">Enregistrer & Synchroniser</button>
+          <button type="button" id="btn-reset-cfg" class="btn btn-danger">Mode auto Yahoo</button>
+        </div>
+      </form>
+      <div class="callout" style="margin-top:14px;margin-bottom:0;">
+        Astuce fiscale canadienne : la retenue d'impôt américaine de <strong>15 %</strong> s'applique aux titres <strong>USD</strong> détenus dans un compte non exempté (CELI, CELIAPP, Non enregistré, REEE), et est de <strong>0 %</strong> dans un <strong>REER / FERR / CRI</strong> (convention fiscale Canada–É.-U.).
       </div>
     </div>
 
@@ -158,6 +178,7 @@
     (function () {
       const S = window.PortfolioSync;
       let chartMonthly = null;
+      let chartYearly = null;
       let timerHandle = null;
 
       function scheduleAutoRefresh(minutes) {
@@ -169,32 +190,43 @@
         const cdEl = document.getElementById('div-countdown');
         if (minutes > 0) {
           statusEl.textContent = minutes + ' min';
-          statusEl.className = 'kpi-value positive';
-          cdEl.textContent = 'Prochaine synchro automatique active';
+          statusEl.style.color = '#10B981';
+          cdEl.textContent = '(synchro auto active)';
           timerHandle = setInterval(refreshAndRender, minutes * 60 * 1000);
         } else {
           statusEl.textContent = 'Désactivée';
-          statusEl.className = 'kpi-value';
-          cdEl.textContent = 'Mode manuel / à la demande';
+          statusEl.style.color = '#FFFFFF';
+          cdEl.textContent = '(mode manuel)';
         }
       }
 
       async function refreshAndRender() {
         S.applyChartTheme();
         const data = await S.loadPortfolioData();
+        const kpi = S.computeSummary(data);
         S.renderSyncBanner('sync-banner', data.meta);
 
         const dm = data.dividendesMensuels || [];
         const rows = data.dividendes || [];
-        const annualTotal = dm.reduce((s, m) => s + (Number(m.montantCad) || 0), 0);
+        const annualTotal = kpi.annualDividendsCad;
         const avgMonthly = annualTotal / 12;
         const best = dm.reduce((acc, m) => (m.montantCad > acc.montantCad ? m : acc), { mois: '—', montantCad: 0 });
+        const fxRate = Number(data.meta.usdCadRate) || 1.4341;
 
         document.getElementById('div-annual').textContent = S.fmtCAD(annualTotal);
         document.getElementById('div-monthly-avg').textContent = 'Moyenne mensuelle : ' + S.fmtCAD(avgMonthly);
-        document.getElementById('div-fx').textContent = S.fmtRate(data.meta.usdCadRate || 1.4341, 4);
+
+        document.getElementById('div-yoc').textContent = S.fmtPct(kpi.yieldOnCostPct);
+        document.getElementById('div-yoc').className = 'kpi-value positive';
+        document.getElementById('div-yield-cur').textContent = 'Rend. actuel : ' + S.fmtPct(kpi.divYieldPct) + (kpi.annualUsWithholdingCad > 0 ? ' (brut YoC : ' + S.fmtPct(kpi.yieldOnCostGrossPct) + ')' : '');
+
+        const taxEl = document.getElementById('div-us-tax');
+        taxEl.textContent = (kpi.annualUsWithholdingCad > 0 ? '-' : '') + S.fmtCAD(kpi.annualUsWithholdingCad);
+        taxEl.className = 'kpi-value ' + (kpi.annualUsWithholdingCad > 0 ? 'negative' : '');
+        document.getElementById('div-gross-total').textContent = 'Brut annuel : ' + S.fmtCAD(kpi.annualDividendsGrossCad);
+
         document.getElementById('div-best-amt').textContent = S.fmtCAD(best.montantCad);
-        document.getElementById('div-best-month').textContent = 'Mois de ' + best.mois;
+        document.getElementById('div-best-month').textContent = best.mois + ' · USD/CAD : ' + S.fmtRate(fxRate, 4);
 
         if (chartMonthly) chartMonthly.destroy();
         chartMonthly = new Chart(document.getElementById('chart-div-monthly'), {
@@ -222,9 +254,61 @@
           }
         });
 
+        // Graphique des dividendes par année (Historique reçu + Projection annuelle + Retenue US 15 %)
+        const yearly = S.computeAnnualDividendsByYear(data);
+        const hasTax = yearly.some(y => y.retenueUsCad > 0);
+        const yearDatasets = [
+          {
+            label: 'Reçus (transactions)',
+            data: yearly.map(y => y.recuCad),
+            backgroundColor: '#10B981',
+            borderRadius: 6
+          },
+          {
+            label: 'Projection nette',
+            data: yearly.map(y => y.projeteNetCad),
+            backgroundColor: '#38BDF8',
+            borderRadius: 6
+          }
+        ];
+        if (hasTax) {
+          yearDatasets.push({
+            label: 'Retenue US (15 %)',
+            data: yearly.map(y => y.retenueUsCad),
+            backgroundColor: '#F87171',
+            borderRadius: 6
+          });
+        }
+        if (chartYearly) chartYearly.destroy();
+        chartYearly = new Chart(document.getElementById('chart-div-yearly'), {
+          type: 'bar',
+          data: {
+            labels: yearly.map(y => y.label),
+            datasets: yearDatasets
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'top', labels: { color: '#FFFFFF', font: { weight: '700' } } },
+              tooltip: { callbacks: { label: ctx => ctx.dataset.label + ' : ' + S.fmtCAD(ctx.parsed.y) } }
+            },
+            scales: {
+              x: { stacked: true, ticks: { color: '#FFFFFF', font: { weight: '700' } } },
+              y: { stacked: true, beginAtZero: true, ticks: { callback: v => S.fmtCAD(v, 0), color: '#D1D5DB' } }
+            }
+          }
+        });
+
         const totalNet = rows.reduce((s, r) => s + (Number(r.montantNetCad) || 0), 0);
-        document.getElementById('div-tbody').innerHTML = rows.map(r =>
-          '<tr>' +
+        const totalTaxCad = rows.reduce((s, r) => s + (Number.isFinite(Number(r.impotRetenuCad)) ? Number(r.impotRetenuCad) : (Number(r.impotRetenu) || 0) * (r.devise === 'USD' ? (Number(r.tauxChange) || fxRate) : 1)), 0);
+
+        document.getElementById('div-tbody').innerHTML = rows.map(r => {
+          const taxVal = Number(r.impotRetenu) || 0;
+          const taxText = taxVal > 0
+            ? '<span class="negative" style="font-weight:700;">-' + (r.devise === 'USD' ? S.fmtUSD(taxVal) : S.fmtCAD(taxVal)) + '</span>'
+            : (r.exempteRetenueUs ? '<span style="color:#10B981;font-size:0.8rem;font-weight:700;">0 % (REER)</span>' : (r.devise === 'USD' ? S.fmtUSD(0) : S.fmtCAD(0)));
+          return '<tr>' +
             '<td style="white-space:nowrap;">' + S.escapeHtml(r.date) + '</td>' +
             '<td><span class="account-badge">' + S.escapeHtml(r.compte) + '</span></td>' +
             '<td><span class="symbol-badge">' + S.escapeHtml(r.symbole) + '</span></td>' +
@@ -232,29 +316,41 @@
             '<td class="num">' + S.fmtNum(r.nbActions, 0) + '</td>' +
             '<td class="num">' + (r.devise === 'USD' ? S.fmtUSD(r.dividendeAction, 4) : S.fmtCAD(r.dividendeAction, 4)) + '</td>' +
             '<td class="num">' + (r.devise === 'USD' ? S.fmtUSD(r.montantBrut) : S.fmtCAD(r.montantBrut)) + '</td>' +
-            '<td class="num">' + (r.devise === 'USD' ? S.fmtUSD(r.impotRetenu) : S.fmtCAD(r.impotRetenu)) + '</td>' +
+            '<td class="num">' + taxText + '</td>' +
             '<td class="num">' + S.fmtRate(r.tauxChange || 1, 4) + '</td>' +
             '<td class="num positive" style="font-weight:700;">' + S.fmtCAD(r.montantNetCad) + '</td>' +
             '<td>' + S.escapeHtml(r.drip || 'Non') + '</td>' +
             '<td>' + S.escapeHtml(r.notes || '') + '</td>' +
-          '</tr>'
-        ).join('') || '<tr><td colspan="12" style="text-align:center;padding:24px;color:#9CA3AF;">Aucun dividende enregistré.</td></tr>';
+          '</tr>';
+        }).join('') || '<tr><td colspan="12" style="text-align:center;padding:24px;color:#9CA3AF;">Aucun dividende enregistré.</td></tr>';
 
         document.getElementById('div-tfoot').innerHTML =
-          '<tr><td colspan="9">Total des lignes (' + rows.length + ')</td><td class="num positive">' + S.fmtCAD(totalNet) + '</td><td colspan="2"></td></tr>';
+          '<tr><td colspan="7">Total des lignes (' + rows.length + ')</td>' +
+          '<td class="num ' + (totalTaxCad > 0 ? 'negative' : '') + '">' + (totalTaxCad > 0 ? '-' : '') + S.fmtCAD(totalTaxCad) + '</td>' +
+          '<td></td>' +
+          '<td class="num positive">' + S.fmtCAD(totalNet) + '</td>' +
+          '<td colspan="2"></td></tr>';
       }
 
       const cfg = S.getSettings();
+      const taxToggle = document.getElementById('toggle-us-tax');
+      taxToggle.checked = cfg.applyUsWithholding !== false;
       document.getElementById('cfg-csv').value = cfg.dividendsCsvUrl || '';
       document.getElementById('cfg-json').value = cfg.appsScriptJsonUrl || '';
       document.getElementById('cfg-interval').value = String(cfg.autoRefreshMinutes || 0);
+
+      taxToggle.addEventListener('change', function () {
+        S.saveSettings({ applyUsWithholding: taxToggle.checked });
+        refreshAndRender();
+      });
 
       document.getElementById('sync-form').addEventListener('submit', function (e) {
         e.preventDefault();
         const saved = S.saveSettings({
           dividendsCsvUrl: document.getElementById('cfg-csv').value.trim(),
           appsScriptJsonUrl: document.getElementById('cfg-json').value.trim(),
-          autoRefreshMinutes: Number(document.getElementById('cfg-interval').value) || 0
+          autoRefreshMinutes: Number(document.getElementById('cfg-interval').value) || 0,
+          applyUsWithholding: taxToggle.checked
         });
         scheduleAutoRefresh(saved.autoRefreshMinutes);
         refreshAndRender();
@@ -263,6 +359,7 @@
       document.getElementById('btn-sync-now').addEventListener('click', refreshAndRender);
       document.getElementById('btn-reset-cfg').addEventListener('click', function () {
         S.resetSettings();
+        taxToggle.checked = true;
         document.getElementById('cfg-csv').value = '';
         document.getElementById('cfg-json').value = '';
         document.getElementById('cfg-interval').value = '0';
