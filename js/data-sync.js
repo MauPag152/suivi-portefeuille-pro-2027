@@ -143,6 +143,21 @@
     return rows;
   }
 
+  const SERIES_PALETTE = [
+    '#3B82F6', '#F97316', '#38BDF8', '#F59E0B', '#A855F7',
+    '#10B981', '#EC4899', '#14B8A6', '#EF4444', '#84CC16',
+    '#6366F1', '#F43F5E', '#06B6D4', '#EAB308', '#8B5CF6'
+  ];
+  const US_WITHHOLDING_RATE = 0.15;
+
+  function isUsWithholdingExemptAccount(compte) {
+    const c = String(compte || '')
+      .toUpperCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    return /\b(REER|RRSP|FERR|RRIF|CRI|LIRA|FRV|LIF)\b/.test(c);
+  }
+
   // ---------- Configuration persistante (config.js + localStorage) ----------
   function getSettings() {
     const base = Object.assign({
@@ -154,6 +169,7 @@
       ytdCsvUrl: '',
       symbolsCsvUrl: '',
       autoRefreshMinutes: 0,
+      applyUsWithholding: true,
       fallbackUsdCadRate: 1.4341
     }, window.PORTFOLIO_CONFIG || {});
 
@@ -627,9 +643,10 @@
     data.symboles = list;
   }
 
-  function rebuildProjectedDividends(data) {
+  function rebuildProjectedDividends(data, applyUsWithholding) {
     const positions = data.positions || [];
     const fxRate = Number(data.meta && data.meta.usdCadRate) || 1.4341;
+    const useWithholding = applyUsWithholding !== false;
     const existingByKey = new Map();
     (data.dividendes || []).forEach(d => {
       existingByKey.set((d.compte || '') + '|' + (d.symbole || ''), d);
@@ -642,10 +659,28 @@
       const qty = Number(p.quantite) || 0;
       const divAct = Number(p.dividendeAnnuelAction) || 0;
       const brut = round2(qty * divAct);
-      const impot = Number(prev.impotRetenu) || 0;
-      const netDev = round2(brut - impot);
+      const isUsd = p.devise === 'USD';
+      const isExempt = isUsWithholdingExemptAccount(p.compte);
+
+      let impot = 0;
+      let autoTaxNote = '';
+      if (useWithholding && isUsd) {
+        if (isExempt) {
+          impot = 0;
+          autoTaxNote = ' · US 0 % (compte exempté)';
+        } else {
+          impot = round2(brut * US_WITHHOLDING_RATE);
+          autoTaxNote = ' · Retenue US 15 %';
+        }
+      } else if (!useWithholding && Number(prev.impotRetenu) > 0 && !String(prev.notes || '').includes('Retenue US 15 %')) {
+        impot = Number(prev.impotRetenu) || 0;
+      }
+
+      const netDev = round2(Math.max(0, brut - impot));
       const netCad = round2(netDev * fx);
+      const impotCad = round2(impot * fx);
       const isMonthly = MONTHLY_DIV_SYMBOLS.has(String(p.symbole || '').toUpperCase());
+      const baseNote = isMonthly ? 'Projection annuelle (mensuel)' : 'Projection annuelle (trimestriel)';
 
       return {
         date: prev.date || (isMonthly ? '2026-01-31' : '2026-03-31'),
@@ -656,11 +691,14 @@
         dividendeAction: divAct,
         montantBrut: brut,
         impotRetenu: impot,
+        impotRetenuCad: impotCad,
+        tauxRetenuePct: (useWithholding && isUsd && !isExempt) ? 15 : 0,
+        exempteRetenueUs: isUsd && isExempt,
         montantNetRecu: netDev,
         tauxChange: fx,
         montantNetCad: netCad,
         drip: prev.drip || 'Non',
-        notes: prev.notes || (isMonthly ? 'Projection annuelle (mensuel)' : 'Projection annuelle (trimestriel)')
+        notes: baseNote + autoTaxNote
       };
     });
 
@@ -687,8 +725,9 @@
   }
 
   function recalculatePortfolio(data, opts) {
-    const options = Object.assign({ syncDividends: false }, opts);
+    const options = Object.assign({ syncDividends: false, applyUsWithholding: true }, opts);
     const fxRate = Number(data.meta && data.meta.usdCadRate) || 1.4341;
+    const useWithholding = options.applyUsWithholding !== false;
     const positions = data.positions || [];
 
     positions.forEach(p => {
@@ -697,6 +736,8 @@
       const coutMoyen = Number(p.coutMoyen) || 0;
       const cours = Number(p.coursActuel) || 0;
       const divAct = Number(p.dividendeAnnuelAction) || 0;
+      const isUsd = p.devise === 'USD';
+      const isExempt = isUsWithholdingExemptAccount(p.compte);
 
       if (!Number.isFinite(Number(p.coutTotalCad)) || Number(p.coutTotalCad) <= 0) {
         p.coutTotalCad = round2(qty * coutMoyen * fx);
@@ -709,7 +750,16 @@
       p.gainLatentCad = round2(p.valeurCad - p.coutTotalCad);
       p.gainLatentPct = p.coutTotalCad > 0 ? round2((p.gainLatentCad / p.coutTotalCad) * 100) : 0;
       p.rendementDividendePct = cours > 0 ? round2((divAct / cours) * 100) : 0;
-      p.revenuAnnuelEstimeCad = round2(qty * divAct * fx);
+
+      p.revenuAnnuelBrutCad = round2(qty * divAct * fx);
+      p.retenueUsPct = (useWithholding && isUsd && !isExempt) ? 15 : 0;
+      p.exempteRetenueUs = isUsd && isExempt;
+      p.retenueUsCad = p.retenueUsPct > 0 ? round2(p.revenuAnnuelBrutCad * US_WITHHOLDING_RATE) : 0;
+      p.revenuAnnuelEstimeCad = round2(Math.max(0, p.revenuAnnuelBrutCad - p.retenueUsCad));
+
+      // Yield on Cost (YoC) : rendement des dividendes calculé sur le coût investi réel (CAD)
+      p.yieldOnCostBrutPct = p.coutTotalCad > 0 ? round2((p.revenuAnnuelBrutCad / p.coutTotalCad) * 100) : 0;
+      p.yieldOnCostPct = p.coutTotalCad > 0 ? round2((p.revenuAnnuelEstimeCad / p.coutTotalCad) * 100) : 0;
 
       if (options.syncDividends) {
         p.dividendesRecusCad = p.revenuAnnuelEstimeCad;
@@ -723,9 +773,10 @@
     });
 
     if (options.syncDividends) {
-      rebuildProjectedDividends(data);
+      rebuildProjectedDividends(data, useWithholding);
     }
 
+    data.meta.applyUsWithholding = useWithholding;
     syncSymbolsWithPositions(data);
     return data;
   }
@@ -733,9 +784,9 @@
   function rebuildChartsFromMarket(data, market) {
     if (!market || !market.tickers) return;
     const positions = data.positions || [];
-    const palette = ['#3B82F6', '#F97316', '#38BDF8', '#F59E0B', '#A855F7'];
 
     // Agrège par symbole unique pour les courbes (évite 2 courbes identiques si même titre dans CELI + REER)
+    // Aucune limite sur le nombre de titres affichés
     const uniqueBySym = [];
     const seenSym = new Set();
     positions.forEach(p => {
@@ -784,27 +835,9 @@
     const perfSeries = [];
     const ytdSeries = [];
 
-    for (let i = 0; i < 5; i++) {
-      const p = uniqueBySym[i];
-      if (!p) {
-        perfSeries.push({
-          symbol: 'SLOT' + (i + 1),
-          label: 'Emplacement ' + (i + 1) + ' (libre)',
-          color: palette[i % palette.length],
-          data: dates.map(() => null),
-          hidden: true
-        });
-        ytdSeries.push({
-          symbol: 'SLOT' + (i + 1),
-          label: 'Emplacement ' + (i + 1) + ' (libre)',
-          color: palette[i % palette.length],
-          data: dates.map(() => null),
-          hidden: true
-        });
-        continue;
-      }
-
+    uniqueBySym.forEach((p, i) => {
       const symShort = String(p.symbole || '').replace(/^.*:/, '');
+      const color = SERIES_PALETTE[i % SERIES_PALETTE.length];
       const map = priceMaps.get(p.symbole) || new Map();
       const buyDate = buyDates.get(p.symbole) || dates[0];
       const costAvg = Number(p.coutMoyen) || 0;
@@ -851,53 +884,26 @@
       perfSeries.push({
         symbol: symShort,
         label: p.symbole,
-        color: palette[i % palette.length],
+        color,
         data: pData,
+        hidden: false,
         noHistory: map.size === 0
       });
       ytdSeries.push({
         symbol: symShort,
         label: p.symbole,
-        color: palette[i % palette.length],
+        color,
         data: yData,
+        hidden: false,
         noHistory: map.size === 0
       });
-    }
-
-    // Assure que chaque position unique (y compris au-delà de 5) a bien sa courbe
-    if (uniqueBySym.length > 5) {
-      for (let i = 5; i < uniqueBySym.length; i++) {
-        const p = uniqueBySym[i];
-        const symShort = String(p.symbole || '').replace(/^.*:/, '');
-        const map = priceMaps.get(p.symbole) || new Map();
-        const buyDate = buyDates.get(p.symbole) || dates[0];
-        const costAvg = Number(p.coutMoyen) || 0;
-        const pData = dates.map(() => null);
-        const yData = dates.map(() => null);
-        if (map.size > 0) {
-          let lastClose = null;
-          let ytdBase = null;
-          dates.forEach((d, di) => {
-            if (map.has(d)) lastClose = map.get(d);
-            if (lastClose !== null && ytdBase === null) ytdBase = lastClose;
-            if (d >= buyDate && lastClose !== null && costAvg > 0) pData[di] = round2(((lastClose / costAvg) - 1) * 100);
-            if (lastClose !== null && ytdBase !== null && ytdBase > 0) yData[di] = round2(((lastClose / ytdBase) - 1) * 100);
-          });
-        }
-        if (pData.every(v => v === null)) {
-          pData[pData.length - 1] = (Number(p.coursActuel) > 0 && costAvg > 0) ? round2(((Number(p.coursActuel) / costAvg) - 1) * 100) : 0;
-          yData[yData.length - 1] = 0;
-        }
-        perfSeries.push({ symbol: symShort, label: p.symbole, color: '#10B981', data: pData, noHistory: map.size === 0 });
-        ytdSeries.push({ symbol: symShort, label: p.symbole, color: '#10B981', data: yData, noHistory: map.size === 0 });
-      }
-    }
+    });
 
     data.performanceReelle = { dates, series: perfSeries };
     data.comparaisonYtd = { dates, series: ytdSeries };
   }
 
-  function applyMarketData(data, market) {
+  function applyMarketData(data, market, opts) {
     if (!market || typeof market !== 'object' || !market.tickers) return false;
 
     if (Number.isFinite(Number(market.usdCad)) && Number(market.usdCad) > 0.5) {
@@ -930,7 +936,7 @@
 
     if (matchedCount === 0) return false;
 
-    recalculatePortfolio(data, { syncDividends: true });
+    recalculatePortfolio(data, Object.assign({ syncDividends: true }, opts));
     rebuildChartsFromMarket(data, market);
 
     if (market.updatedAt) {
@@ -941,9 +947,8 @@
     return true;
   }
 
-  // En mode hors ligne, adapte aussi les séries affichées aux positions actives issues des transactions
+  // En mode hors ligne, adapte aussi les séries affichées aux positions actives issues des transactions (sans limite)
   function syncOfflineSeriesWithPositions(data) {
-    const palette = ['#3B82F6', '#F97316', '#38BDF8', '#F59E0B', '#A855F7', '#10B981'];
     const positions = data.positions || [];
     const uniqueBySym = [];
     const seenSym = new Set();
@@ -959,25 +964,25 @@
       const obj = data[key];
       if (!obj || !Array.isArray(obj.series) || !Array.isArray(obj.dates) || obj.dates.length === 0) return;
 
+      const kept = [];
       const present = new Set();
+      let colorCursor = 0;
+
       obj.series.forEach(s => {
-        if (String(s.symbol || '').startsWith('SLOT')) {
-          s.hidden = true;
-          return;
-        }
+        if (String(s.symbol || '').startsWith('SLOT')) return;
         if (heldSyms.has(s.label)) {
-          s.hidden = false;
+          kept.push(Object.assign({}, s, {
+            hidden: false,
+            color: s.color || SERIES_PALETTE[colorCursor % SERIES_PALETTE.length]
+          }));
           present.add(s.label);
-        } else {
-          s.hidden = true;
+          colorCursor++;
         }
       });
 
-      // Ajoute dans les emplacements libres (ou à la suite) tout nouveau symbole absent de demo-data.js
+      // Ajoute dynamiquement tout nouveau symbole absent de demo-data.js (sans plafond)
       uniqueBySym.forEach(p => {
         if (present.has(p.symbole)) return;
-        const slotIdx = obj.series.findIndex(s => String(s.symbol || '').startsWith('SLOT'));
-        const colorIdx = slotIdx >= 0 ? slotIdx : obj.series.length;
         const symShort = String(p.symbole || '').replace(/^.*:/, '');
         const arr = obj.dates.map(() => null);
         const curPct = (key === 'performanceReelle' && Number(p.coursActuel) > 0 && Number(p.coutMoyen) > 0)
@@ -985,21 +990,18 @@
           : 0;
         arr[arr.length - 1] = curPct;
 
-        const newSeries = {
+        kept.push({
           symbol: symShort,
           label: p.symbole,
-          color: palette[colorIdx % palette.length],
+          color: SERIES_PALETTE[colorCursor % SERIES_PALETTE.length],
           data: arr,
           hidden: false,
           noHistory: true
-        };
-
-        if (slotIdx >= 0) {
-          obj.series[slotIdx] = newSeries;
-        } else {
-          obj.series.push(newSeries);
-        }
+        });
+        colorCursor++;
       });
+
+      obj.series = kept;
     });
   }
 
@@ -1039,19 +1041,20 @@
     }
 
     // 0b. Si l'utilisateur a modifié ses transactions localement, elles deviennent la source de vérité !
+    const useWithholding = settings.applyUsWithholding !== false;
     const customTxs = getCustomTransactions();
     const hasCustomTxs = Array.isArray(customTxs);
     if (hasCustomTxs) {
       data.transactions = customTxs.map(t => normalizeTransaction(t, data.meta.usdCadRate));
       rebuildPositionsFromTransactions(data, market);
       if (market) {
-        marketApplied = applyMarketData(data, market);
+        marketApplied = applyMarketData(data, market, { applyUsWithholding: useWithholding });
       }
       if (marketApplied) {
         data.meta.sourceLabel = 'Transactions locales (' + data.transactions.length + ') + cours Yahoo Finance';
       } else {
         // Aucun titre détenu dans market-data.json : recalcul avec les valeurs locales
-        recalculatePortfolio(data, { syncDividends: true });
+        recalculatePortfolio(data, { syncDividends: true, applyUsWithholding: useWithholding });
         syncOfflineSeriesWithPositions(data);
         data.meta.mode = 'live';
         data.meta.sourceLabel = 'Transactions locales synchronisées (' + data.transactions.length + ')';
@@ -1059,9 +1062,10 @@
       }
       data.meta.customTransactionsActive = true;
     } else if (market) {
-      marketApplied = applyMarketData(data, market);
+      marketApplied = applyMarketData(data, market, { applyUsWithholding: useWithholding });
     } else {
-      recalculatePortfolio(data, { syncDividends: false });
+      recalculatePortfolio(data, { syncDividends: true, applyUsWithholding: useWithholding });
+      syncOfflineSeriesWithPositions(data);
     }
 
     // 1. Apps Script Web App JSON (prioritaire si configuré et pas de surcharge locale)
@@ -1080,7 +1084,7 @@
           if (Array.isArray(payload.symboles) && payload.symboles.length) data.symboles = payload.symboles;
           if (!hasCustomTxs && payload.performanceReelle) data.performanceReelle = payload.performanceReelle;
           if (!hasCustomTxs && payload.comparaisonYtd) data.comparaisonYtd = payload.comparaisonYtd;
-          recalculatePortfolio(data, { syncDividends: false });
+          recalculatePortfolio(data, { syncDividends: false, applyUsWithholding: useWithholding });
           data.meta.mode = 'live';
           data.meta.sourceLabel = 'Synchronisé en direct (Apps Script JSON)' + (hasCustomTxs ? ' + transactions locales' : '');
           data.meta.lastUpdated = new Date().toISOString();
@@ -1101,7 +1105,7 @@
         data.dividendes = parsed.dividendes;
         data.dividendesMensuels = parsed.dividendesMensuels;
         data.meta.usdCadRate = parsed.usdCadRate;
-        recalculatePortfolio(data, { syncDividends: false });
+        recalculatePortfolio(data, { syncDividends: false, applyUsWithholding: useWithholding });
         data.meta.mode = 'live';
         data.meta.sourceLabel = 'Dividendes Google Sheets CSV' + (hasCustomTxs ? ' + transactions locales' : (marketApplied ? ' + cours Yahoo Finance' : ''));
         data.meta.lastUpdated = new Date().toISOString();
@@ -1123,20 +1127,69 @@
     return data;
   }
 
+  // ---------- Agrégation annuelle des dividendes (Historique + Projection) ----------
+  function computeAnnualDividendsByYear(data) {
+    const fxRate = Number(data.meta && data.meta.usdCadRate) || 1.4341;
+    const byYear = {};
+    const divTxs = (data.transactions || []).filter(t => String(t.type || '').toLowerCase().includes('div'));
+
+    divTxs.forEach(t => {
+      const yr = String(t.date || '').slice(0, 4);
+      if (!/^\d{4}$/.test(yr)) return;
+      const netCad = Number(t.montantNetCad) || (Number(t.montantNetDevise) || 0) * (t.devise === 'USD' ? (Number(t.tauxChange) || fxRate) : 1);
+      if (!byYear[yr]) byYear[yr] = { recuCad: 0, projeteNetCad: 0, retenueUsCad: 0 };
+      byYear[yr].recuCad = round2(byYear[yr].recuCad + netCad);
+    });
+
+    const summary = computeSummary(data);
+    const currentYear = String(new Date().getFullYear());
+    const years = Object.keys(byYear).sort();
+
+    const rows = years.map(y => ({
+      label: y,
+      recuCad: byYear[y].recuCad,
+      projeteNetCad: 0,
+      retenueUsCad: 0
+    }));
+
+    const projLabel = byYear[currentYear] ? (String(Number(currentYear) + 1) + ' (proj.)') : (currentYear + ' (proj.)');
+    rows.push({
+      label: projLabel,
+      recuCad: 0,
+      projeteNetCad: summary.annualDividendsCad,
+      retenueUsCad: summary.annualUsWithholdingCad
+    });
+
+    return rows;
+  }
+
   // ---------- Calculs synthétiques KPI ----------
   function computeSummary(data) {
     const positions = data.positions || [];
+    const fxRate = Number(data.meta && data.meta.usdCadRate) || 1.4341;
     const totalMarketCad = round2(positions.reduce((s, p) => s + (Number(p.valeurCad) || 0), 0) + (Number(data.meta.cashCad) || 0));
     const totalCostCad = round2(positions.reduce((s, p) => s + (Number(p.coutTotalCad) || 0), 0));
     const unrealizedCad = round2(totalMarketCad - totalCostCad - (Number(data.meta.cashCad) || 0));
     const unrealizedPct = totalCostCad > 0 ? (unrealizedCad / totalCostCad) * 100 : 0;
+
     const annualDividendsCad = round2(
       (data.dividendesMensuels || []).reduce((s, m) => s + (Number(m.montantCad) || 0), 0)
       || (data.dividendes || []).reduce((s, d) => s + (Number(d.montantNetCad) || 0), 0)
     );
+    const annualUsWithholdingCad = round2(
+      (data.dividendes || []).reduce((s, d) => {
+        if (Number.isFinite(Number(d.impotRetenuCad))) return s + (Number(d.impotRetenuCad) || 0);
+        const fx = d.devise === 'USD' ? (Number(d.tauxChange) || fxRate) : 1.0;
+        return s + ((Number(d.impotRetenu) || 0) * fx);
+      }, 0)
+    );
+    const annualDividendsGrossCad = round2(annualDividendsCad + annualUsWithholdingCad);
+
     const totalReturnCad = round2(unrealizedCad + (Number(data.meta.realizedGainCad) || 0) + annualDividendsCad);
     const totalReturnPct = totalCostCad > 0 ? (totalReturnCad / totalCostCad) * 100 : 0;
     const divYieldPct = totalMarketCad > 0 ? (annualDividendsCad / totalMarketCad) * 100 : 0;
+    const yieldOnCostPct = totalCostCad > 0 ? (annualDividendsCad / totalCostCad) * 100 : 0;
+    const yieldOnCostGrossPct = totalCostCad > 0 ? (annualDividendsGrossCad / totalCostCad) * 100 : 0;
 
     const byAccount = {};
     positions.forEach(p => {
@@ -1153,9 +1206,13 @@
       unrealizedCad,
       unrealizedPct,
       annualDividendsCad,
+      annualDividendsGrossCad,
+      annualUsWithholdingCad,
       totalReturnCad,
       totalReturnPct,
       divYieldPct,
+      yieldOnCostPct,
+      yieldOnCostGrossPct,
       byAccount
     };
   }
@@ -1214,6 +1271,9 @@
 
   window.PortfolioSync = {
     MONTHS_FR,
+    SERIES_PALETTE,
+    US_WITHHOLDING_RATE,
+    isUsWithholdingExemptAccount,
     DEFAULT_ACCOUNTS,
     DEFAULT_TX_TYPES,
     DEFAULT_CURRENCIES,
@@ -1240,6 +1300,7 @@
     resetSettings,
     loadPortfolioData,
     computeSummary,
+    computeAnnualDividendsByYear,
     renderSyncBanner,
     escapeHtml,
     applyChartTheme
