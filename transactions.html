@@ -183,12 +183,14 @@
     <div class="card">
       <div class="tx-actions-bar">
         <button type="button" id="btn-add-tx" class="btn btn-emerald">+ Ajouter une ligne</button>
-        <button type="button" id="btn-export-tx" class="btn btn-secondary">↓ Exporter JSON</button>
+        <button type="button" id="btn-full-backup" class="btn btn-primary" title="Enregistre transactions + symboles personnalisés + réglages (retenue US 15 %, Google Sheets)">💾 Sauvegarde complète</button>
+        <button type="button" id="btn-export-tx" class="btn btn-secondary">↓ Exporter transactions</button>
         <label class="btn btn-secondary" for="input-import-tx" style="cursor:pointer;">↑ Importer JSON</label>
         <input type="file" id="input-import-tx" accept=".json,application/json" style="display:none;" />
         <button type="button" id="btn-reset-tx" class="btn btn-danger">↺ Réinitialiser (démo)</button>
         <span id="tx-save-status" class="tx-save-status"></span>
       </div>
+      <div id="backup-reminder" style="margin-bottom:14px;"></div>
 
       <div class="controls-row">
         <div class="field compact">
@@ -235,7 +237,7 @@
       </div>
 
       <div class="callout" style="margin-top:14px;margin-bottom:0;">
-        <strong>Confidentialité & sauvegarde :</strong> Vos modifications sont mémorisées uniquement dans le <code>localStorage</code> de votre navigateur (rien n'est envoyé vers GitHub). Pour ajouter un nouveau symbole absent de la liste, choisissez <strong>« + Autre symbole… »</strong> dans le menu déroulant <em>Symbole</em>. Utilisez <strong>Exporter JSON</strong> pour garder une copie sur votre PC.
+        <strong>Confidentialité & sauvegarde :</strong> Vos modifications sont mémorisées uniquement dans le <code>localStorage</code> de votre navigateur (rien n'est envoyé vers GitHub). Pour ajouter un nouveau symbole absent de la liste, choisissez <strong>« + Autre symbole… »</strong> dans le menu déroulant <em>Symbole</em>. Utilisez <strong>Sauvegarde complète</strong> pour exporter d'un seul coup vos transactions, symboles personnalisés et réglages (retenue US 15 %, Google Sheets), puis rangez le fichier dans OneDrive ou Google Drive. <strong>Importer JSON</strong> accepte à la fois les sauvegardes complètes et les anciens fichiers de transactions.
       </div>
     </div>
   </main>
@@ -633,17 +635,32 @@
         }
       });
 
-      document.getElementById('btn-export-tx').addEventListener('click', function () {
-        const blob = new Blob([JSON.stringify(txs, null, 2)], { type: 'application/json;charset=utf-8' });
+      function downloadJson(payload, filename) {
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'transactions-portefeuille-' + new Date().toISOString().slice(0, 10) + '.json';
+        a.download = filename;
         document.body.appendChild(a);
         a.click();
         a.remove();
         URL.revokeObjectURL(url);
-        setStatus('✓ Fichier JSON exporté');
+      }
+
+      document.getElementById('btn-full-backup').addEventListener('click', function () {
+        const backup = S.buildFullBackup(txs);
+        const dateStr = new Date().toISOString().slice(0, 10);
+        downloadJson(backup, 'sauvegarde-complete-portefeuille-' + dateStr + '.json');
+        S.markBackupDone('full', txs.length);
+        S.renderBackupReminder('backup-reminder');
+        setStatus('✓ Sauvegarde complète enregistrée (' + txs.length + ' transaction(s) + symboles + réglages)');
+      });
+
+      document.getElementById('btn-export-tx').addEventListener('click', function () {
+        downloadJson(txs, 'transactions-portefeuille-' + new Date().toISOString().slice(0, 10) + '.json');
+        S.markBackupDone('transactions', txs.length);
+        S.renderBackupReminder('backup-reminder');
+        setStatus('✓ Transactions exportées (JSON)');
       });
 
       document.getElementById('input-import-tx').addEventListener('change', function (e) {
@@ -653,11 +670,15 @@
         reader.onload = async function () {
           try {
             const parsed = JSON.parse(String(reader.result));
-            if (!Array.isArray(parsed)) throw new Error('Le fichier JSON doit contenir un tableau de transactions.');
             const fxDefault = Number(data.meta.usdCadRate) || 1.4341;
-            txs = parsed.map(t => S.normalizeTransaction(t, fxDefault));
+            const restored = S.restoreFullBackup(parsed, fxDefault);
+            txs = restored.transactions;
             draft = createDefaultDraft();
-            await persistAndSync('✓ ' + txs.length + ' transaction(s) importée(s) — pages synchronisées');
+            const msg = restored.type === 'full'
+              ? '✓ Sauvegarde complète restaurée : ' + txs.length + ' transaction(s)' + (restored.symbolesCount ? ', ' + restored.symbolesCount + ' symbole(s)' : '') + (restored.settingsRestored ? ', réglages appliqués' : '')
+              : '✓ ' + txs.length + ' transaction(s) importée(s) — pages synchronisées';
+            await persistAndSync(msg);
+            S.renderBackupReminder('backup-reminder');
             renderTable();
           } catch (err) {
             window.alert('Importation impossible : ' + err.message);
@@ -676,6 +697,7 @@
         txs = (data.transactions || []).map(t => S.normalizeTransaction(t, data.meta.usdCadRate));
         draft = createDefaultDraft();
         S.renderSyncBanner('sync-banner', data.meta);
+        S.renderBackupReminder('backup-reminder');
         updateSummaryKPIs(data);
         refreshFilters();
         renderTable();
@@ -686,6 +708,7 @@
       tSearch.addEventListener('input', renderTable);
 
       S.renderSyncBanner('sync-banner', data.meta);
+      S.renderBackupReminder('backup-reminder');
       updateSummaryKPIs(data);
       refreshFilters();
       renderTable();
