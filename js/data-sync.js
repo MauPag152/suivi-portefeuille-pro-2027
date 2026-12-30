@@ -7,6 +7,8 @@
   const STORAGE_KEY = 'portefeuille_pro_sync_settings_v1';
   const TX_STORAGE_KEY = 'portefeuille_pro_transactions_v1';
   const SYMBOLS_STORAGE_KEY = 'portefeuille_pro_custom_symbols_v1';
+  const BACKUP_META_KEY = 'portefeuille_pro_last_backup_v1';
+  const BACKUP_REMINDER_DAYS = 30;
 
   const MONTHS_FR = [
     'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
@@ -1218,6 +1220,161 @@
     };
   }
 
+  // ---------- Sauvegarde complète & rappel automatique ----------
+  function buildFullBackup(transactionsOverride) {
+    const txs = Array.isArray(transactionsOverride)
+      ? transactionsOverride
+      : (getCustomTransactions() || []);
+    return {
+      format: 'portefeuille-pro-backup-v1',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      transactions: txs,
+      symboles: getCustomSymbols() || [],
+      settings: getSettings()
+    };
+  }
+
+  function restoreFullBackup(parsed, fallbackFx) {
+    const fxDefault = Number(fallbackFx) || 1.4341;
+    // Rétrocompatible avec les anciens fichiers JSON (tableau simple de transactions)
+    if (Array.isArray(parsed)) {
+      return {
+        type: 'transactions',
+        transactions: parsed.map(t => normalizeTransaction(t, fxDefault)),
+        symbolesCount: 0,
+        settingsRestored: false
+      };
+    }
+
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.transactions)) {
+      throw new Error('Format JSON invalide (attendu : sauvegarde complète Portefeuille Pro ou tableau de transactions).');
+    }
+
+    const txs = parsed.transactions.map(t => normalizeTransaction(t, fxDefault));
+    let symbolesCount = 0;
+    if (Array.isArray(parsed.symboles)) {
+      saveCustomSymbols(parsed.symboles);
+      symbolesCount = parsed.symboles.length;
+    }
+
+    let settingsRestored = false;
+    if (parsed.settings && typeof parsed.settings === 'object' && !Array.isArray(parsed.settings)) {
+      const allowedKeys = [
+        'appsScriptJsonUrl', 'dividendsCsvUrl', 'positionsCsvUrl',
+        'transactionsCsvUrl', 'performanceCsvUrl', 'ytdCsvUrl',
+        'symbolsCsvUrl', 'autoRefreshMinutes', 'applyUsWithholding', 'fallbackUsdCadRate'
+      ];
+      const clean = {};
+      allowedKeys.forEach(k => {
+        if (parsed.settings[k] !== undefined) clean[k] = parsed.settings[k];
+      });
+      if (Object.keys(clean).length > 0) {
+        saveSettings(clean);
+        settingsRestored = true;
+      }
+    }
+
+    return {
+      type: 'full',
+      transactions: txs,
+      symbolesCount,
+      settingsRestored
+    };
+  }
+
+  function markBackupDone(type, count) {
+    const meta = {
+      at: new Date().toISOString(),
+      type: type || 'full',
+      count: Number(count) || 0
+    };
+    try {
+      localStorage.setItem(BACKUP_META_KEY, JSON.stringify(meta));
+    } catch (_) {}
+    return meta;
+  }
+
+  function getLastBackupInfo() {
+    let raw = null;
+    try {
+      raw = JSON.parse(localStorage.getItem(BACKUP_META_KEY) || 'null');
+    } catch (_) {
+      raw = null;
+    }
+    const hasCustomTxs = Array.isArray(getCustomTransactions());
+    if (!raw || !raw.at) {
+      return {
+        hasBackup: false,
+        at: null,
+        type: null,
+        count: 0,
+        daysSince: null,
+        isOverdue: true,
+        needsReminder: hasCustomTxs,
+        reminderDays: BACKUP_REMINDER_DAYS
+      };
+    }
+    const dt = new Date(raw.at);
+    const ms = isNaN(dt.getTime()) ? Infinity : (Date.now() - dt.getTime());
+    const daysSince = Number.isFinite(ms) ? Math.max(0, Math.floor(ms / 86400000)) : null;
+    const isOverdue = daysSince === null || daysSince >= BACKUP_REMINDER_DAYS;
+    return {
+      hasBackup: true,
+      at: raw.at,
+      type: raw.type || 'full',
+      count: Number(raw.count) || 0,
+      daysSince,
+      isOverdue,
+      needsReminder: isOverdue,
+      reminderDays: BACKUP_REMINDER_DAYS
+    };
+  }
+
+  function renderBackupReminder(elId, opts) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    const options = Object.assign({ onlyIfNeeded: false, showLink: false }, opts);
+    const info = getLastBackupInfo();
+
+    if (options.onlyIfNeeded && !info.needsReminder) {
+      el.innerHTML = '';
+      el.style.display = 'none';
+      return;
+    }
+
+    el.style.display = '';
+    const linkHtml = options.showLink
+      ? ' <a href="transactions.html" style="font-weight:700;margin-left:10px;white-space:nowrap;">Faire une sauvegarde →</a>'
+      : '';
+
+    if (!info.hasBackup) {
+      el.innerHTML =
+        '<div class="callout warn" style="margin:10px 0 0;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">' +
+        '<span><strong>⚠ Rappel sauvegarde :</strong> Aucune sauvegarde effectuée sur ce navigateur. Cliquez sur <strong>Sauvegarde complète</strong> pour protéger vos données.</span>' +
+        linkHtml + '</div>';
+      return;
+    }
+
+    const typeLabel = info.type === 'full' ? 'complète' : 'transactions';
+    const dateStr = new Date(info.at).toLocaleString('fr-CA');
+    const ageLabel = info.daysSince === 0
+      ? "aujourd'hui"
+      : (info.daysSince === 1 ? 'il y a 1 jour' : 'il y a ' + info.daysSince + ' jours');
+
+    if (info.isOverdue) {
+      el.innerHTML =
+        '<div class="callout warn" style="margin:10px 0 0;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">' +
+        '<span><strong>⚠ Rappel sauvegarde :</strong> Dernière sauvegarde ' + typeLabel + ' <strong>' + ageLabel + '</strong> (' + escapeHtml(dateStr) + '). Pensez à enregistrer une nouvelle copie sur votre PC / OneDrive / Google Drive.</span>' +
+        linkHtml + '</div>';
+    } else {
+      el.innerHTML =
+        '<div class="callout ok" style="margin:10px 0 0;padding:10px 14px;font-size:0.86rem;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">' +
+        '<span><strong>✓ Sauvegarde à jour :</strong> dernière copie ' + typeLabel + ' (' + info.count + ' transaction(s)) enregistrée <strong>' + ageLabel + '</strong> · ' + escapeHtml(dateStr) + '.</span>' +
+        '<span style="color:#9CA3AF;font-size:0.8rem;">Rappel auto tous les ' + info.reminderDays + ' jours</span></div>';
+    }
+  }
+
   // ---------- Bandeau d'état ----------
   function renderSyncBanner(elId, meta) {
     const el = document.getElementById(elId);
@@ -1289,6 +1446,12 @@
     getCustomSymbols,
     saveCustomSymbols,
     resetCustomSymbols,
+    BACKUP_REMINDER_DAYS,
+    buildFullBackup,
+    restoreFullBackup,
+    markBackupDone,
+    getLastBackupInfo,
+    renderBackupReminder,
     fmtCAD,
     fmtUSD,
     fmtPct,
