@@ -41,6 +41,7 @@
     </div>
 
     <div id="sync-banner" class="sync-banner"></div>
+    <div id="backup-reminder-home" style="display:none;margin-bottom:16px;"></div>
 
     <section class="kpi-grid" aria-label="Aperçu KPI">
       <div class="kpi-card">
@@ -123,6 +124,7 @@
       const data = await S.loadPortfolioData();
       const kpi = S.computeSummary(data);
       S.renderSyncBanner('sync-banner', data.meta);
+      S.renderBackupReminder('backup-reminder-home', { onlyIfNeeded: true, showLink: true });
 
       document.getElementById('kpi-market').textContent = S.fmtCAD(kpi.totalMarketCad);
       document.getElementById('kpi-cost').textContent = 'Coût investi : ' + S.fmtCAD(kpi.totalCostCad);
