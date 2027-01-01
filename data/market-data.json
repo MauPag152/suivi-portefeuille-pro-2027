@@ -1,23 +1,19 @@
 {
-  "updatedAt": "2026-12-31T02:04:01Z",
+  "updatedAt": "2027-01-01T02:20:46Z",
   "baseCurrency": "CAD",
-  "usdCad": 1.4424,
+  "usdCad": 1.4464,
   "tickers": {
     "XIC.TO": {
       "symbol": "XIC.TO",
       "name": "iShares Core S&P/TSX Capped Composite Index ETF",
       "currency": "CAD",
-      "price": 56.35,
-      "previousClose": 50.81,
-      "change": 5.54,
-      "changePct": 10.9,
-      "annualDividend": 1.129,
-      "dividendYield": 2.0,
+      "price": 56.13,
+      "previousClose": 50.55,
+      "change": 5.58,
+      "changePct": 11.04,
+      "annualDividend": 1.138,
+      "dividendYield": 2.03,
       "history": [
-        {
-          "date": "2025-12-30",
-          "close": 50.81
-        },
         {
           "date": "2025-12-31",
           "close": 50.55
@@ -1021,6 +1017,10 @@
         {
           "date": "2026-12-30",
           "close": 56.35
+        },
+        {
+          "date": "2026-12-31",
+          "close": 56.13
         }
       ]
     },
@@ -1028,17 +1028,13 @@
       "symbol": "XEI.TO",
       "name": "iShares S&P/TSX Composite High Dividend Index ETF",
       "currency": "CAD",
-      "price": 40.37,
-      "previousClose": 32.4,
-      "change": 7.97,
-      "changePct": 24.6,
-      "annualDividend": 1.363,
+      "price": 40.18,
+      "previousClose": 32.36,
+      "change": 7.82,
+      "changePct": 24.17,
+      "annualDividend": 1.359,
       "dividendYield": 3.38,
       "history": [
-        {
-          "date": "2025-12-30",
-          "close": 32.4
-        },
         {
           "date": "2025-12-31",
           "close": 32.36
@@ -2042,6 +2038,10 @@
         {
           "date": "2026-12-30",
           "close": 40.37
+        },
+        {
+          "date": "2026-12-31",
+          "close": 40.18
         }
       ]
     },
@@ -2049,17 +2049,13 @@
       "symbol": "XEQT.TO",
       "name": "iShares Core Equity ETF Portfolio",
       "currency": "CAD",
-      "price": 44.36,
-      "previousClose": 40.05,
-      "change": 4.31,
-      "changePct": 10.76,
-      "annualDividend": 0.72,
-      "dividendYield": 1.62,
+      "price": 44.17,
+      "previousClose": 39.89,
+      "change": 4.28,
+      "changePct": 10.73,
+      "annualDividend": 0.703,
+      "dividendYield": 1.59,
       "history": [
-        {
-          "date": "2025-12-30",
-          "close": 40.05
-        },
         {
           "date": "2025-12-31",
           "close": 39.89
@@ -3063,6 +3059,10 @@
         {
           "date": "2026-12-30",
           "close": 44.36
+        },
+        {
+          "date": "2026-12-31",
+          "close": 44.17
         }
       ]
     },
@@ -3070,17 +3070,13 @@
       "symbol": "SPYM",
       "name": "State Street SPDR Portfolio S&P 500 ETF",
       "currency": "USD",
-      "price": 85.84,
-      "previousClose": 80.82,
-      "change": 5.02,
-      "changePct": 6.21,
+      "price": 85.07,
+      "previousClose": 80.22,
+      "change": 4.85,
+      "changePct": 6.05,
       "annualDividend": 0.988,
-      "dividendYield": 1.15,
+      "dividendYield": 1.16,
       "history": [
-        {
-          "date": "2025-12-31",
-          "close": 80.22
-        },
         {
           "date": "2026-01-02",
           "close": 80.39
@@ -4076,6 +4072,10 @@
         {
           "date": "2026-12-29",
           "close": 86.62
+        },
+        {
+          "date": "2026-12-30",
+          "close": 85.84
         }
       ]
     },
@@ -4083,17 +4083,13 @@
       "symbol": "VGT",
       "name": "Vanguard Information Technology Index Fund ETF Shares",
       "currency": "USD",
-      "price": 107.5,
-      "previousClose": 95.111,
-      "change": 12.389,
-      "changePct": 13.03,
+      "price": 106.07,
+      "previousClose": 94.223,
+      "change": 11.847,
+      "changePct": 12.57,
       "annualDividend": 0.445,
-      "dividendYield": 0.41,
+      "dividendYield": 0.42,
       "history": [
-        {
-          "date": "2025-12-31",
-          "close": 94.2225
-        },
         {
           "date": "2026-01-02",
           "close": 94.4975
@@ -5089,6 +5085,10 @@
         {
           "date": "2026-12-29",
           "close": 108.15
+        },
+        {
+          "date": "2026-12-30",
+          "close": 107.5
         }
       ]
     },
@@ -5096,17 +5096,13 @@
       "symbol": "VOO",
       "name": "Vanguard S&P 500 ETF",
       "currency": "USD",
-      "price": 670.86,
-      "previousClose": 631.72,
-      "change": 39.14,
-      "changePct": 6.2,
+      "price": 665.01,
+      "previousClose": 627.13,
+      "change": 37.88,
+      "changePct": 6.04,
       "annualDividend": 7.701,
-      "dividendYield": 1.15,
+      "dividendYield": 1.16,
       "history": [
-        {
-          "date": "2025-12-31",
-          "close": 627.13
-        },
         {
           "date": "2026-01-02",
           "close": 628.3
@@ -6102,6 +6098,10 @@
         {
           "date": "2026-12-29",
           "close": 676.87
+        },
+        {
+          "date": "2026-12-30",
+          "close": 670.86
         }
       ]
     },
@@ -6109,17 +6109,13 @@
       "symbol": "TSM",
       "name": "Taiwan Semiconductor Manufacturing Company Limited",
       "currency": "USD",
-      "price": 341.38,
-      "previousClose": 299.58,
-      "change": 41.8,
-      "changePct": 13.95,
+      "price": 339.09,
+      "previousClose": 303.89,
+      "change": 35.2,
+      "changePct": 11.58,
       "annualDividend": 4.078,
-      "dividendYield": 1.19,
+      "dividendYield": 1.2,
       "history": [
-        {
-          "date": "2025-12-31",
-          "close": 303.89
-        },
         {
           "date": "2026-01-02",
           "close": 319.61
@@ -7115,6 +7111,10 @@
         {
           "date": "2026-12-29",
           "close": 342.59
+        },
+        {
+          "date": "2026-12-30",
+          "close": 341.38
         }
       ]
     },
@@ -7122,17 +7122,13 @@
       "symbol": "FCIN.NE",
       "name": "Fidelity All-International Equity ETF",
       "currency": "CAD",
-      "price": 15.46,
-      "previousClose": 13.93,
-      "change": 1.53,
-      "changePct": 10.98,
-      "annualDividend": 0.3212,
-      "dividendYield": 2.08,
+      "price": 15.43,
+      "previousClose": 13.87,
+      "change": 1.56,
+      "changePct": 11.25,
+      "annualDividend": 0.3174,
+      "dividendYield": 2.06,
       "history": [
-        {
-          "date": "2025-12-30",
-          "close": 13.93
-        },
         {
           "date": "2025-12-31",
           "close": 13.87
@@ -8131,7 +8127,11 @@
         },
         {
           "date": "2026-12-30",
-          "close": 15.46
+          "close": 15.75
+        },
+        {
+          "date": "2026-12-31",
+          "close": 15.43
         }
       ]
     },
@@ -8139,17 +8139,13 @@
       "symbol": "CASH.TO",
       "name": "Global X High Interest Savings ETF",
       "currency": "CAD",
-      "price": 50.1,
-      "previousClose": 50.065,
-      "change": 0.035,
-      "changePct": 0.07,
+      "price": 50.01,
+      "previousClose": 49.98,
+      "change": 0.03,
+      "changePct": 0.06,
       "annualDividend": 1.011,
       "dividendYield": 2.02,
       "history": [
-        {
-          "date": "2025-12-30",
-          "close": 50.065
-        },
         {
           "date": "2025-12-31",
           "close": 49.98
@@ -9153,6 +9149,10 @@
         {
           "date": "2026-12-30",
           "close": 50.1
+        },
+        {
+          "date": "2026-12-31",
+          "close": 50.01
         }
       ]
     },
@@ -9160,17 +9160,13 @@
       "symbol": "CAT",
       "name": "Caterpillar Inc.",
       "currency": "USD",
-      "price": 574.12,
-      "previousClose": 577.39,
-      "change": -3.27,
-      "changePct": -0.57,
+      "price": 567.74,
+      "previousClose": 572.87,
+      "change": -5.13,
+      "changePct": -0.9,
       "annualDividend": 6.28,
-      "dividendYield": 1.09,
+      "dividendYield": 1.11,
       "history": [
-        {
-          "date": "2025-12-31",
-          "close": 572.87
-        },
         {
           "date": "2026-01-02",
           "close": 598.41
@@ -10166,6 +10162,10 @@
         {
           "date": "2026-12-29",
           "close": 584.0
+        },
+        {
+          "date": "2026-12-30",
+          "close": 574.12
         }
       ]
     },
@@ -10173,17 +10173,13 @@
       "symbol": "GOOG",
       "name": "Alphabet Inc.",
       "currency": "USD",
-      "price": 278.39,
-      "previousClose": 314.55,
-      "change": -36.16,
-      "changePct": -11.5,
+      "price": 277.68,
+      "previousClose": 313.8,
+      "change": -36.12,
+      "changePct": -11.51,
       "annualDividend": 0.87,
       "dividendYield": 0.31,
       "history": [
-        {
-          "date": "2025-12-31",
-          "close": 313.8
-        },
         {
           "date": "2026-01-02",
           "close": 315.32
@@ -11179,6 +11175,10 @@
         {
           "date": "2026-12-29",
           "close": 281.75
+        },
+        {
+          "date": "2026-12-30",
+          "close": 278.39
         }
       ]
     },
@@ -11186,17 +11186,13 @@
       "symbol": "HXQ.TO",
       "name": "Global X NASDAQ-100 Index Corporate Class ETF",
       "currency": "CAD",
-      "price": 114.51,
-      "previousClose": 100.2,
-      "change": 14.31,
-      "changePct": 14.28,
+      "price": 113.57,
+      "previousClose": 99.56,
+      "change": 14.01,
+      "changePct": 14.07,
       "annualDividend": null,
       "dividendYield": null,
       "history": [
-        {
-          "date": "2025-12-30",
-          "close": 100.2
-        },
         {
           "date": "2025-12-31",
           "close": 99.56
@@ -12200,6 +12196,10 @@
         {
           "date": "2026-12-30",
           "close": 114.51
+        },
+        {
+          "date": "2026-12-31",
+          "close": 113.57
         }
       ]
     },
@@ -12207,17 +12207,13 @@
       "symbol": "DOL.TO",
       "name": "Dollarama Inc.",
       "currency": "CAD",
-      "price": 222.67,
-      "previousClose": 205.94,
-      "change": 16.73,
-      "changePct": 8.12,
+      "price": 220.1,
+      "previousClose": 205.14,
+      "change": 14.96,
+      "changePct": 7.29,
       "annualDividend": 0.466,
       "dividendYield": 0.21,
       "history": [
-        {
-          "date": "2025-12-30",
-          "close": 205.94
-        },
         {
           "date": "2025-12-31",
           "close": 205.14
@@ -13221,6 +13217,10 @@
         {
           "date": "2026-12-30",
           "close": 222.67
+        },
+        {
+          "date": "2026-12-31",
+          "close": 220.1
         }
       ]
     }
